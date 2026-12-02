@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { File, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
-import type { Address, CartItem } from '@/types';
+import type { Address, CartItem, Order, OrderTracking, SellerStore } from '@/types';
 import { orderItems } from './commerce';
 const configured = process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl;
 export const API_URL = String(configured || (Platform.OS === 'android' ? 'http://10.0.2.2:5001/api' : 'http://localhost:5001/api')).replace(/\/+$/, '');
@@ -28,23 +29,61 @@ export const api = {
  addresses: (addresses: Address[]) => request('/auth/customer/account/addresses', body({addresses}, 'PUT')),
  forgotPassword: (email: string) => request('/auth/customer/forgot-password', body({email})), resetPassword: (payload: unknown) => request('/auth/customer/reset-password', body(payload)),
  changePassword: (payload: unknown) => request('/auth/customer/password', body(payload, 'PUT')),
- order: (id:string) => request(`/auth/customer/mobile/orders/${encodeURIComponent(id)}`),
- orders: (page = 1) => request(`/auth/customer/account/orders?page=${page}&limit=5`), tracking: (id:string) => request(`/auth/customer/account/orders/${encodeURIComponent(id)}/tracking`),
+ order: (id:string) => request<{order: Order}>(`/auth/customer/mobile/orders/${encodeURIComponent(id)}`),
+ orders: (page = 1) => request(`/auth/customer/account/orders?page=${page}&limit=5`), tracking: (id:string) => request<OrderTracking>(`/auth/customer/account/orders/${encodeURIComponent(id)}/tracking`),
+ cancelOrderOtp: (id:string) => request<{challengeId: string; message?: string}>(`/auth/customer/account/orders/${encodeURIComponent(id)}/cancel-otp`, body({})),
+ cancelOrder: (id:string, payload:{reason: string; otpChallengeId: string; otp: string}) => request<{order: Order; message: string}>(`/auth/customer/account/orders/${encodeURIComponent(id)}/cancel`, body(payload)),
  returnItem: (orderId:string, productId:string, payload: unknown) => request(`/auth/customer/account/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(productId)}/return`, body(payload)),
  cart: () => request('/auth/customer/cart'), saveCart: (items: CartItem[]) => request('/auth/customer/cart', body({items:orderItems(items)}, 'PUT')),
+ productDelivery: (id:string,pincode:string) => request(`/storefront/catalog/${encodeURIComponent(id)}/delivery`, body({pincode})),
  shippingQuote: (postalCode:string, items:CartItem[], cod=false) => request('/storefront/shipping-quote', body({pincode:postalCode, cod, items:orderItems(items)})),
  orderOtp: (payload:unknown) => request('/storefront/orders/otp', body(payload)), createOrder: (payload:unknown) => request('/storefront/orders', body(payload)),
  checkoutQuote: (payload:unknown) => request('/storefront/mobile/checkout-quote', body(payload)),
  paymentMethods: () => request('/storefront/payment-methods'), razorpay: (payload:unknown) => request('/storefront/orders/razorpay', body(payload)), payu: (payload:unknown) => request('/storefront/orders/payu', body(payload)), payuStatus: (id:string) => request(`/storefront/payu/status/${encodeURIComponent(id)}`),
  reviews: (id:string) => request(`/storefront/products/${encodeURIComponent(id)}/reviews`), createReview: (id:string, payload:unknown) => request(`/storefront/products/${encodeURIComponent(id)}/reviews`, body(payload)),
- blog: (slug:string) => request(`/storefront/blog/${encodeURIComponent(slug)}`), seller: (id:string) => request(`/storefront/sellers/${encodeURIComponent(id)}`),
+ blog: (slug:string) => request(`/storefront/blog/${encodeURIComponent(slug)}`), seller: (id:string) => request<SellerStore>(`/storefront/sellers/${encodeURIComponent(id)}`),
  engagement: (id:string) => request(`/storefront/reels/${id}/engagement`), reelView: async (id:string) => request(`/storefront/reels/${id}/view`, body({visitorId:await visitorId()})), reelLike: (id:string) => request(`/storefront/reels/${id}/like`, body({})), reelComment: (id:string, comment:string) => request(`/storefront/reels/${id}/comments`, body({text:comment})),
  newsletter: (email:string) => request('/storefront/newsletter', body({email})), contact: (payload:unknown) => request('/storefront/contact', body(payload)),
  upload: async (file: {uri:string; name:string; mimeType?:string}, video=false) => {
-  const form = new FormData(); const field = video ? 'video' : 'image';
-  if (Platform.OS === 'web') { const blob = await (await fetch(file.uri)).blob(); form.append(field, blob, file.name); }
-  else form.append(field, {uri:file.uri, name:file.name, type:file.mimeType || (video ? 'video/mp4' : 'image/jpeg')} as any);
-  return request(`/uploads/${field}`, {method:'POST',body:form});
+  const field = video ? 'video' : 'image';
+  const path = `/uploads/${field}`;
+  let data: {url?: string} | null;
+  if (Platform.OS === 'web') {
+   const form = new FormData();
+   const blob = await (await fetch(file.uri)).blob();
+   form.append(field, blob, file.name);
+   data = await request(path, {method:'POST', body:form});
+  } else {
+   // Expo's fetch cannot encode React Native's URI-only multipart parts.
+   const controller = new AbortController();
+   const timeout = setTimeout(() => controller.abort(), 120000);
+   try {
+    const source = new File(file.uri);
+    const result = await source.upload(`${API_URL}${path}`, {
+     uploadType: UploadType.MULTIPART,
+     fieldName: field,
+     mimeType: file.mimeType || source.type || (video ? 'video/mp4' : 'image/jpeg'),
+     headers: authToken ? {Authorization: `Bearer ${authToken}`} : undefined,
+     sessionType: 'foreground',
+     signal: controller.signal,
+    });
+    let response: {url?: string; message?: string} | null = null;
+    try { response = JSON.parse(result.body); } catch { /* Some server errors have no JSON body. */ }
+    if (result.status < 200 || result.status >= 300) {
+     throw Object.assign(new Error(response?.message || `Upload failed (${result.status}).`), {status: result.status});
+    }
+    data = response;
+   } catch (error) {
+    if (controller.signal.aborted) throw new Error('The evidence upload timed out. Please try again.');
+    throw error;
+   } finally {
+    clearTimeout(timeout);
+   }
+  }
+  if (typeof data?.url !== 'string' || !data.url.trim()) {
+   throw new Error('The store did not confirm the evidence upload. Please try again.');
+  }
+  return {url: data.url};
  },
 };
 export const mediaUrl = (value?:string) => {

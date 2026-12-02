@@ -24,4 +24,6 @@ const cartSchema = new mongoose.Schema(
 
 cartSchema.index({ customer: 1, status: 1 }, { unique: true, partialFilterExpression: { customer: { $type: "objectId" }, status: "active" } });
 
+cartSchema.index({ "items.product": 1, status: 1 });
+
 export default mongoose.model("Cart", cartSchema);

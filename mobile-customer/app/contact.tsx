@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions } from "react-native";
 import { Screen } from "@/components/Screen";
 import { Button, Field } from "@/components/Ui";
 import { useShop } from "@/context/ShopContext";
@@ -10,7 +10,11 @@ import { colors } from "@/theme";
 export default function Contact() {
   const { customer } = useAuth();
   const {store} = useShop();
+  const { width } = useWindowDimensions();
   const contact = store.settings.contactDetails || store.settings;
+  const contactLines = width < 768
+    ? [contact.email, contact.mobile || contact.phone]
+    : [contact.address, contact.city, contact.state, contact.pincode, contact.email, contact.mobile || contact.phone];
   const [form, setForm] = useState({ name: customer?.name || "", email: customer?.email || "", subject: "", message: "" });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -22,7 +26,7 @@ export default function Contact() {
     finally { setBusy(false); }
   };
   return <Screen title="Help & contact" back><ScrollView contentContainerStyle={styles.content}>
-    <Text style={styles.title}>How can we help?</Text>{[contact.address,contact.city,contact.state,contact.pincode,contact.email,contact.mobile||contact.phone].filter(Boolean).map((line,i)=><Text key={i} style={styles.sub}>{line}</Text>)}<Text style={styles.sub}>Send us a note and our support team will get back to you.</Text>
+    <Text style={styles.title}>How can we help?</Text>{contactLines.filter(Boolean).map((line,i)=><Text key={i} style={styles.sub}>{line}</Text>)}<Text style={styles.sub}>Send us a note and our support team will get back to you.</Text>
     <Field label="Name" value={form.name} onChangeText={(value) => set("name", value)} />
     <Field label="Email" value={form.email} onChangeText={(value) => set("email", value)} keyboardType="email-address" autoCapitalize="none" />
     <Field label="Subject" value={form.subject} onChangeText={(value) => set("subject", value)} />

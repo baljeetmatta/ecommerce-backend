@@ -227,6 +227,7 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ "payment.razorpayOrderId": 1 }, { unique: true, sparse: true });
 orderSchema.index({ createdAt: -1 });
+orderSchema.index({ "items.product": 1, createdAt: -1, _id: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ paymentStatus: 1, createdAt: -1 });
 

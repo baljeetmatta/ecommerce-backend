@@ -1,8 +1,10 @@
-import { useState, useMemo, lazy } from "react";
+import { useEffect, useState, useMemo, lazy } from "react";
 import { getCategoryName, getProductThumb } from "./catalogUtils.js";
 import { optimizeImage } from "../../../utils/imageOptimizer.js";
-import { Search, Plus, FileText, Trash2, ImagePlus, Save } from "lucide-react";
+import { Search, Plus, Eye, FileText, Trash2, ImagePlus, Save } from "lucide-react";
 import { money } from "../../../utils/currency.js";
+import { api } from "../../../services/api.js";
+import ProductDetailTabs from "../../ProductDetailTabs.jsx";
 import ConfirmDeleteModal from "../shared/ConfirmDeleteModal.jsx";
 
 const CategoryTreeSelect = lazy(() => import("../../CategoryTreeSelect.jsx"));
@@ -10,7 +12,8 @@ const DataTable = lazy(() => import("../../DataTable.jsx"));
 const TablePagination = lazy(() => import("../../TablePagination.jsx"));
 const GstPricePreview = lazy(() => import("../../GstPricePreview.jsx"));
 
-export default function Catalog({ products, categories, taxCategories, pagination, onPageChange, loading, query, setQuery, ownerFilter, sellerFilter, onOwnerFilter, onAddProduct, onFeature, onUpdateProduct, onEditProduct, onDeleteProduct, onCategories, onTaxCategories }) {
+export default function Catalog({ role, products, categories, taxCategories, pagination, onPageChange, loading, query, setQuery, ownerFilter, sellerFilter, onOwnerFilter, onAddProduct, onFeature, onUpdateProduct, onEditProduct, onDeleteProduct, onCategories, onTaxCategories }) {
+  const [selectedProduct, setSelectedProduct] = useState(null);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [imageStatus, setImageStatus] = useState("");
@@ -114,6 +117,10 @@ export default function Catalog({ products, categories, taxCategories, paginatio
     } catch (error) { setImageStatus(error.message || "Unable to update the product."); }
   };
 
+  if (selectedProduct) {
+    return <CatalogProductDetails key={selectedProduct._id} summary={selectedProduct} role={role} onBack={() => setSelectedProduct(null)} onEdit={() => onEditProduct(selectedProduct)} />;
+  }
+
   return (
     <section className="contentStack">
       {!editing && <div className="panel">
@@ -171,6 +178,7 @@ export default function Catalog({ products, categories, taxCategories, paginatio
               sortable: false,
               render: (row) => (
                 <div className="tableActions">
+                  <button type="button" title="View product details" aria-label={`View details for ${row.name}`} onClick={() => setSelectedProduct(row)}><Eye size={16} /></button>
                   <button
                     type="button"
                     title="Edit product"
@@ -248,6 +256,53 @@ export default function Catalog({ products, categories, taxCategories, paginatio
 
       {deleteTarget && <ConfirmDeleteModal recordName={deleteTarget.name} recordType="product" onCancel={() => setDeleteTarget(null)} onConfirm={async () => { await onDeleteProduct(deleteTarget); setDeleteTarget(null); }} />}
 
+    </section>
+  );
+}
+
+function CatalogProductDetails({ summary, role, onBack, onEdit }) {
+  const [details, setDetails] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    api.product(summary._id)
+      .then(product => { if (active) setDetails(product); })
+      .catch(error => { if (active) setError(error.message); });
+    return () => { active = false; };
+  }, [summary._id]);
+
+  const product = details || summary;
+  const thumbnail = getProductThumb(product);
+  const fields = [
+    ["SKU", product.sku],
+    ["Status", product.status],
+    ["Owner", product.seller?.companyName || "Admin"],
+    ["Category", getCategoryName(product.category)],
+    ["Price", money(product.price)],
+    ["Offer price", product.offerPrice == null ? "—" : money(product.offerPrice)],
+    ["Stock", product.isStockManageable === false ? "Not managed" : product.stock ?? "—"]
+  ];
+
+  return (
+    <section className="contentStack sellerProductDetailPage">
+      <div className="panelHeader">
+        <button type="button" className="inlineButton" onClick={onBack}>← Back to products</button>
+        <button type="button" className="primaryButton" onClick={onEdit}>Edit product</button>
+      </div>
+      <h2>{product.name}</h2>
+      <ProductDetailTabs product={product} role={role}>
+        <article className="panel sellerProductDetail">
+          <header>
+            <p>{product.shortDescription}</p>
+            {thumbnail && <img src={thumbnail} alt={product.name} />}
+          </header>
+          <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
+          {product.detailedDescription && <p className="sellerProductDescription">{product.detailedDescription}</p>}
+          {error && <p className="errorText" role="alert">{error}</p>}
+          {!details && !error && <p role="status">Loading product details…</p>}
+        </article>
+      </ProductDetailTabs>
     </section>
   );
 }

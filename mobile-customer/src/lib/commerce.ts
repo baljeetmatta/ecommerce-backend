@@ -22,3 +22,14 @@ export function mergeCarts(account: import('@/types').CartItem[], guest: import(
  for(const item of guest){const existing=merged.find(i=>i.key===item.key);if(existing)existing.quantity=Math.max(existing.quantity,item.quantity);else merged.push({...item});}
  return merged;
 }
+
+export const HOUSE_STOREFRONT_ID = 'hrs-basket';
+
+export function productSeller(product: Product) {
+ return typeof product.seller === 'string' ? { _id: product.seller } : product.seller;
+}
+
+export function productSellerId(product: Product) {
+ const seller = productSeller(product);
+ return seller?._id || seller?.id || seller?.sellerNumber;
+}

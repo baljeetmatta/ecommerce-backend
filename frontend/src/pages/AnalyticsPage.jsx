@@ -1,3 +1,4 @@
+import ProductEngagement from "../components/ProductEngagement.jsx";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import StatCard from "../components/StatCard.jsx";
@@ -5,7 +6,7 @@ import StatCard from "../components/StatCard.jsx";
 const money = (value) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value || 0);
 
-export default function AnalyticsPage({ metrics }) {
+export default function AnalyticsPage({ metrics, role }) {
   const statusData = Object.entries(metrics.statusCounts || {}).map(([name, count]) => ({ name, count }));
   return (
     <section className="contentGrid">
@@ -36,6 +37,7 @@ export default function AnalyticsPage({ metrics }) {
         <div className="panelHeader"><h2>Low Stock</h2><AlertTriangle size={18} /></div>
         {metrics.lowStockProducts.map((product) => <div className="listRow" key={product._id}><span>{product.name}</span><strong>{product.stock} left</strong></div>)}
       </div>
+      {["Super Admin", "Analyst"].includes(role) && <ProductEngagement canSeeContacts={role === "Super Admin"} />}
     </section>
   );
 }

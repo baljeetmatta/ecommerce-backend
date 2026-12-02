@@ -712,7 +712,7 @@ export default function App() {
 
   if (selectedAnnouncementId !== null && !sellerRoute && !resellerRoute && !partnerRoute) {
     const audience = announcementRoute.match(/^#\/(seller|reseller|partner)(?:[/?]|$)/)?.[1] || "customer";
-    return <Suspense fallback={<PageLoader settings={storefront.settings} />}><AnnouncementDetailsPage announcements={storefront.settings?.announcements} audience={audience} selectedId={selectedAnnouncementId} route={announcementRoute} loading={storefrontLoading} error={storefrontError} /></Suspense>;
+    return <Suspense fallback={<PageLoader settings={storefront.settings} />}><AnnouncementDetailsPage announcements={storefront.settings?.announcements} audience={audience} benefitItems={storefront.settings?.benefitItems} selectedId={selectedAnnouncementId} route={announcementRoute} loading={storefrontLoading} error={storefrontError} /></Suspense>;
   }
 
   if (partnerRoute) return <Suspense fallback={<PageLoader settings={storefront.settings} />}><PartnerPortal announcementContent={portalAnnouncement} settings={storefront.settings} onBack={() => { window.location.hash = "#/"; }} /></Suspense>;
@@ -798,11 +798,12 @@ export default function App() {
         {["dashboard", "analytics"].includes(active) && <NewOrderNotice activity={orderActivity} onOpen={() => navigateAdmin("orders")} />}
         {["dashboard", "analytics"].includes(active) && <DashboardAnnouncements announcements={storefront.settings?.announcements} />}
         {active === "dashboard" && ["Team Leader", "Staff"].includes(currentUser?.role) && <StaffWorkDashboard onOpenAccess={()=>navigateAdmin("team")}/>} 
-        {(active === "analytics" || (active === "dashboard" && !["Team Leader", "Staff"].includes(currentUser?.role))) && <Analytics metrics={state.metrics} />}
+        {(active === "analytics" || (active === "dashboard" && !["Team Leader", "Staff"].includes(currentUser?.role))) && <Analytics metrics={state.metrics} role={currentUser?.role} />}
         {active === "change-password" && <ChangePasswordForm onSave={api.changeAdminPassword} />}
         {active === "profile" && <ProfileSettings role="admin" />}
         {active === "catalog" && (
           <Catalog
+            role={currentUser?.role}
             products={state.products}
             categories={state.categories}
             taxCategories={state.taxCategories}
@@ -874,7 +875,7 @@ export default function App() {
         {active === "resellers" && <ResellerAdminPage />}
         {active === "address-changes" && <AddressChangeHistory role="admin" />}
         {active === "seller-withdrawals" && <SellerAdminPage withdrawalsOnly onBack={currentUser?.role === "Super Admin" ? () => navigateAdmin("sellers") : undefined} />}
-        {active === "seller-products" && <SellerProductsAdminPage />}
+        {active === "seller-products" && <SellerProductsAdminPage role={currentUser?.role} />}
         {active === "reviews" && <ReviewAdminPage />}
         {active === "announcements" && <AnnouncementsAdminPage settings={state.storefrontSettings || {}} onSave={saveStorefrontSettings} />}
         {active === "banners" && <BannerAdminPage settings={state.storefrontSettings || {}} products={state.products || []} onSave={saveStorefrontSettings} />}

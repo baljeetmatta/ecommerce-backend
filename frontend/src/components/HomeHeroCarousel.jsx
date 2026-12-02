@@ -35,7 +35,8 @@ export default function HomeHeroCarousel({ slides = [] }) {
   const [paused, setPaused] = useState(false);
   const [transition, setTransition] = useState(null);
   const transitioning = useRef(false);
-  const touchStart = useRef(null);
+  const pointerStart = useRef(null);
+  const suppressClick = useRef(false);
   const count = slides.length;
   const current = count ? active % count : 0;
   const goTo = useCallback((index, direction = 1) => {
@@ -66,12 +67,45 @@ export default function HomeHeroCarousel({ slides = [] }) {
   }, [count]);
   useEffect(() => {
     if (count < 2 || paused || !muted || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    const timer = window.setInterval(() => goTo(current + 1, 1), 4500);
+    const timer = window.setInterval(() => {
+      if (!pointerStart.current) goTo(current + 1, 1);
+    }, 4500);
     return () => window.clearInterval(timer);
   }, [count, paused, muted, current, goTo]);
   if (!count) return null;
   return <section className={`homeHeroCarousel${count === 1 ? " singleSlide" : ""}`} aria-label="Featured collections" aria-roledescription="carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }} onKeyDown={(event) => { if (count < 2) return; if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); move(event.key === "ArrowLeft" ? -1 : 1); } }}>
-    <div className={`homeHeroStage${transition ? " isSliding" : ""}`} style={{ "--slide-direction": transition?.direction || 1 }} onTouchStart={(event) => { touchStart.current = event.touches[0].clientX; setPaused(true); }} onTouchEnd={(event) => { const start = touchStart.current; touchStart.current = null; setPaused(false); if (count > 1 && start !== null && Math.abs(event.changedTouches[0].clientX - start) > 45) move(event.changedTouches[0].clientX < start ? 1 : -1); }} onTouchCancel={() => { touchStart.current = null; setPaused(false); }}>
+    <div
+      className={`homeHeroStage${transition ? " isSliding" : ""}`}
+      style={{ "--slide-direction": transition?.direction || 1 }}
+      onPointerDown={(event) => {
+        if (count < 2 || !event.isPrimary || event.button !== 0) return;
+        suppressClick.current = false;
+        pointerStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onPointerUp={(event) => {
+        const start = pointerStart.current;
+        if (start?.id !== event.pointerId) return;
+        pointerStart.current = null;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        if (Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(dy)) return;
+        suppressClick.current = true;
+        move(dx < 0 ? 1 : -1);
+      }}
+      onPointerCancel={(event) => {
+        if (pointerStart.current?.id === event.pointerId) pointerStart.current = null;
+      }}
+      onPointerLeave={(event) => {
+        if (pointerStart.current?.id === event.pointerId) pointerStart.current = null;
+      }}
+      onDragStart={(event) => { if (count > 1) event.preventDefault(); }}
+      onClickCapture={(event) => {
+        if (!suppressClick.current || event.detail === 0) return;
+        suppressClick.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       {transition && slides[transition.from] && <article className="homeHeroSlide outgoing" aria-hidden="true" inert>
         <div className="homeHeroSlideLink">
           <HeroMedia slide={slides[transition.from]} />

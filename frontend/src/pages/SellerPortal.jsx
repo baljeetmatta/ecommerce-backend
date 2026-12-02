@@ -1,3 +1,5 @@
+import ProductDetailTabs from "../components/ProductDetailTabs.jsx";
+import ProductEngagement from "../components/ProductEngagement.jsx";
 import { createPortal } from "react-dom";
 import AddressChangePanel from "../components/AddressChangePanel.jsx";
 import { portalLocation, navigatePortalPath } from "../utils/portalRoutes.js";
@@ -1251,74 +1253,76 @@ function SellerProductDetails({ product, onBack, onEdit }) {
           Edit product
         </button>
       </div>
-      <article className="panel sellerProductDetail">
-        <header>
-          <div>
-            <span className="eyebrow">Product details</span>
-            <h2>{product.name}</h2>
-            <p>{product.shortDescription}</p>
-          </div>
-          {product.mainImage && (
-            <img src={product.mainImage} alt={product.name} />
-          )}
-        </header>
-        <dl>
-          {detailRows
-            .filter(([, value]) => value !== undefined && value !== "")
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value || "—"}</dd>
-              </div>
-            ))}
-        </dl>
-        <section>
-          <h3>Detailed description</h3>
-          <p className="sellerProductDescription">
-            {product.detailedDescription || "No detailed description added."}
-          </p>
-        </section>
-        {product.variationOptions?.length > 0 && (
-          <section>
-            <h3>Variations</h3>
-            <div className="sellerVariationSummary">
-              {product.variationOptions.map((option) => (
-                <div key={option.name}>
-                  <strong>{option.name}</strong>
-                  <span>{option.values?.join(", ")}</span>
+      <h2>{product.name}</h2>
+      <ProductDetailTabs key={product._id} product={product} seller>
+        <article className="panel sellerProductDetail">
+          <header>
+            <div>
+              <span className="eyebrow">Product details</span>
+              <p>{product.shortDescription}</p>
+            </div>
+            {product.mainImage && (
+              <img src={product.mainImage} alt={product.name} />
+            )}
+          </header>
+          <dl>
+            {detailRows
+              .filter(([, value]) => value !== undefined && value !== "")
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value || "—"}</dd>
                 </div>
               ))}
-            </div>
-          </section>
-        )}
-        {images.length > 0 && (
+          </dl>
           <section>
-            <h3>Product images</h3>
-            <div className="sellerProductGallery">
-              {images.map((item, index) => (
-                <img
-                  key={`${item.url.slice(0, 20)}-${index}`}
-                  src={item.url}
-                  alt={item.alt || product.name}
-                />
-              ))}
-            </div>
+            <h3>Detailed description</h3>
+            <p className="sellerProductDescription">
+              {product.detailedDescription || "No detailed description added."}
+            </p>
           </section>
-        )}
-        {product.videoUrl && (
-          <section>
-            <h3>Product reel</h3>
-            <video
-              className="sellerProductVideo"
-              src={product.videoUrl}
-              controls
-            />
-          </section>
-        )}
-        {product.approvalNote && (
-          <div className="notice">Admin note: {product.approvalNote}</div>
-        )}
-      </article>
+          {product.variationOptions?.length > 0 && (
+            <section>
+              <h3>Variations</h3>
+              <div className="sellerVariationSummary">
+                {product.variationOptions.map((option) => (
+                  <div key={option.name}>
+                    <strong>{option.name}</strong>
+                    <span>{option.values?.join(", ")}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {images.length > 0 && (
+            <section>
+              <h3>Product images</h3>
+              <div className="sellerProductGallery">
+                {images.map((item, index) => (
+                  <img
+                    key={`${item.url.slice(0, 20)}-${index}`}
+                    src={item.url}
+                    alt={item.alt || product.name}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {product.videoUrl && (
+            <section>
+              <h3>Product reel</h3>
+              <video
+                className="sellerProductVideo"
+                src={product.videoUrl}
+                controls
+              />
+            </section>
+          )}
+          {product.approvalNote && (
+            <div className="notice">Admin note: {product.approvalNote}</div>
+          )}
+        </article>
+      </ProductDetailTabs>
     </section>
   );
 }
@@ -2123,7 +2127,7 @@ export default function SellerPortal({ onBack, settings = {}, announcementConten
           <div className="notice">{message}</div>
         )}
         {announcementContent || <>
-        {screen === "dashboard" && <DashboardAnnouncements announcements={settings.announcements} audience="seller" show="text" />}{screen === "dashboard" && seller.shippingMode === "shiprocket" && <SellerPickupVerification seller={seller} />}{screen === "dashboard" && <SellerDashboard data={data.dashboard} account={seller} orderActivity={orderActivity} announcements={settings.announcements} />}
+        {screen === "dashboard" && <DashboardAnnouncements announcements={settings.announcements} audience="seller" show="text" />}{screen === "dashboard" && seller.shippingMode === "shiprocket" && <SellerPickupVerification seller={seller} />}{screen === "dashboard" && <><SellerDashboard data={data.dashboard} account={seller} orderActivity={orderActivity} announcements={settings.announcements} /><ProductEngagement seller canSeeContacts /></>}
         {screen === "reports" && (
           <SellerReports data={data.dashboard} onNavigate={navigatePortalScreen} />
         )}

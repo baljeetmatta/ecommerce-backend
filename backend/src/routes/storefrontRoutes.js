@@ -1,3 +1,4 @@
+import { recordProductEngagement } from "../controllers/productEngagementController.js";
 import express from "express";
 import { checkProductDelivery, createContactMessage, createPayuCheckout, createRazorpayCheckoutOrder, createReelComment, createReview, createStorefrontOrder, getActivePaymentMethods, getMobileCheckoutQuote, getPayuStatus, getProductReviews, getReelEngagement, getSellerReviews, getSellerStore, getShippingQuote, getStorefront, getStorefrontCatalog, getStorefrontProduct, payuCallback, recordReelView, requestOrderOtp, subscribeNewsletter, toggleReelLike } from "../controllers/storefrontController.js";
 import { optionalCustomer, protectCustomer } from "../middleware/authMiddleware.js";
@@ -7,6 +8,7 @@ const router = express.Router();
 
 router.get("/", getStorefront);
 router.get("/catalog", getStorefrontCatalog);
+router.post("/product-engagement", recordProductEngagement);
 router.get("/catalog/:productId", getStorefrontProduct);
 router.get("/blog/:slug", getStorefrontBlogPost);
 router.get("/payment-methods", getActivePaymentMethods);

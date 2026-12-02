@@ -312,6 +312,27 @@ export const api = withActionNotifications({
     }
   },
   analytics: () => request("/analytics"),
+  productEngagement: (seller, params) => (seller ? sellerRequest : request)(
+    withQuery(seller ? "/sellers/product-engagement" : "/analytics/product-engagement", params)
+  ),
+  dailyProductEngagement: (role, productId, range) => ({
+    seller: sellerRequest, reseller: resellerRequest, admin: request
+  })[role](withQuery(`/${{ seller: "sellers", reseller: "resellers", admin: "analytics" }[role]}/product-engagement/${encodeURIComponent(productId)}/daily`, range)),
+  selectedProductEngagement: (seller, productId) => (seller ? sellerRequest : request)(
+    `${seller ? "/sellers" : "/analytics"}/product-engagement/${encodeURIComponent(productId)}`
+  ),
+  productOrders: (seller, productId, page) => (seller ? sellerRequest : request)(
+    withQuery(`${seller ? "/sellers" : "/analytics"}/product-engagement/${encodeURIComponent(productId)}/orders`, { page })
+  ),
+  productCartContacts: (seller, productId, page) => (seller ? sellerRequest : request)(
+    withQuery(`${seller ? "/sellers" : "/analytics"}/product-engagement/${encodeURIComponent(productId)}/cart`, { page })
+  ),
+  recordProductEngagement: (type, productIds) => fetch(`${API_URL}/storefront/product-engagement`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type, productIds }),
+    keepalive: true
+  }),
   categories: () => request("/categories"),
   createCategory: (payload) => request("/categories", { method: "POST", body: JSON.stringify(payload) }),
   updateCategory: (id, payload) => request(`/categories/${id}`, { method: "PUT", body: JSON.stringify(payload) }),

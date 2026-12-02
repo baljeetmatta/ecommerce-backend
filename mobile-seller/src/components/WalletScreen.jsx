@@ -1,0 +1,251 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
+import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "@/components/Typography";
+import { Button, DataRow, EmptyState, Field, Notice } from "@/components/Ui";
+import { formatMoney } from "@/lib/api";
+import { exportSellerStatement } from "@/lib/files";
+import { colors, portalPanel, usePartnerTheme } from "@/theme";
+
+const walletTones = {
+  purple: ["#6522cb", "#f1e8ff"],
+  green: ["#147745", "#ddf7e9"],
+  orange: ["#985b08", "#fff0d8"],
+  blue: ["#215da9", "#e7efff"],
+};
+
+function WalletMetric({ label, value, detail, icon, tone, compact }) {
+  const [ink, surface] = walletTones[tone];
+  return <View style={[styles.panel, !compact && styles.metric]}>
+    <View style={[styles.metricIcon, { backgroundColor: surface }]}>
+      <Ionicons name={icon} size={20} color={ink} />
+    </View>
+    <Text style={styles.metricLabel}>{label}</Text>
+    <Text style={[styles.metricValue, { color: ink }]}>{formatMoney(value)}</Text>
+    <Text style={styles.muted}>{detail}</Text>
+  </View>;
+}
+
+export default function WalletScreen({ role, user, wallet = {}, withdrawals = [], transactions = [], onSellerOtp, onSellerWithdraw, onResellerWithdraw, onRefresh, busy, onNavigate }) {
+  const theme = usePartnerTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [statementError, setStatementError] = useState("");
+  const [statementNotice, setStatementNotice] = useState("");
+  const [amount, setAmount] = useState("");
+  const [otp, setOtp] = useState("");
+  const [challengeId, setChallengeId] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const balance = Number(role === "seller" ? wallet.walletBalance : wallet.balance) || 0;
+  const seller = role === "seller";
+  const canWithdraw = !seller || (user?.approvalStatus === "approved" && Boolean(wallet.bankDetails?.verifiedAt));
+  const payouts = wallet.payouts || [];
+  const pending = withdrawals.filter(entry => ["pending", "approved"].includes(entry.status))
+    .reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+  const commission = payouts.reduce((sum, entry) => sum + Number(entry.commissionAmount || 0), 0);
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const nextMonth = new Date(monthStart);
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const earningsByWeek = [0, 0, 0, 0, 0];
+  for (const entry of payouts) {
+    const date = new Date(entry.createdAt || entry.paidAt || 0);
+    if (date >= monthStart && date < nextMonth) {
+      earningsByWeek[Math.floor((date.getDate() - 1) / 7)] += Number(entry.netAmount) || 0;
+    }
+  }
+  const monthEarnings = earningsByWeek.reduce((sum, value) => sum + value, 0);
+  const peakEarnings = Math.max(1, ...earningsByWeek.map(Math.abs));
+  const bank = wallet.bankDetails || {};
+  const history = role === "seller"
+    ? [...payouts, ...(wallet.adjustments || []), ...(wallet.repayments || []).map(entry => ({ ...entry, description: "Wallet repayment" })), ...withdrawals]
+      .sort((a, b) => new Date(b.createdAt || b.paidAt || 0) - new Date(a.createdAt || a.paidAt || 0))
+    : [...(wallet.transactions || transactions || []), ...withdrawals]
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  const request = async () => {
+    setError("");
+    setNotice("");
+    try {
+      if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || Number(amount) > balance) throw new Error("Enter a positive amount within your available balance.");
+      if (role === "seller" && !challengeId) {
+        const result = await onSellerOtp({ amount: Number(amount) });
+        setChallengeId(result.challengeId);
+        setNotice(result.message || "Enter the code sent to your seller email.");
+        return;
+      }
+      if (role === "seller" && challengeId) {
+        if (!verified) {
+          await onSellerOtp({ amount: Number(amount), challengeId, otp: otp.trim() });
+          setVerified(true);
+        }
+        await onSellerWithdraw(Number(amount), challengeId);
+      } else {
+        await onResellerWithdraw(Number(amount));
+      }
+      setAmount("");
+      setOtp("");
+      setChallengeId("");
+      setVerified(false);
+      setNotice("Withdrawal request submitted.");
+      setWithdrawOpen(false);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  };
+  const downloadStatement = async () => {
+    setExporting(true);
+    setStatementError("");
+    setStatementNotice("");
+    try {
+      setStatementNotice(await exportSellerStatement() || "");
+    } catch (failure) {
+      setStatementError(failure.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+  const withdrawalForm = <>
+      {seller && !canWithdraw
+        ? <Notice warning message="Complete KYC approval and verify bank details before requesting a withdrawal." />
+        : null}
+      <Notice message={notice} />
+      <Notice message={error} error />
+      <Field label="Amount (₹)" value={amount} onChangeText={value => { setAmount(value); setChallengeId(""); setOtp(""); setVerified(false); }} keyboardType="decimal-pad" placeholder="Enter an amount" />
+      {seller && challengeId && !verified ? <Field label="Email verification code" value={otp} onChangeText={value => setOtp(value.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" maxLength={6} /> : null}
+      <Button title={role === "seller" ? challengeId ? verified ? "Retry withdrawal" : "Verify code & request withdrawal" : "Send withdrawal code" : "Request withdrawal"} loading={busy} onPress={request} disabled={!amount || balance <= 0 || !canWithdraw || (seller && !!challengeId && !verified && otp.length !== 6)} />
+      {seller && challengeId && <Button title="Send a new code" outline disabled={busy} onPress={() => { setChallengeId(""); setOtp(""); setVerified(false); setNotice(""); setError(""); }} />}
+  </>;
+  const compact = width / Math.max(fontScale, 1) < 360;
+
+  return (
+    <View style={styles.stack}>
+      {seller ? <>
+        <View style={styles.stack}>
+          <Text style={styles.heading} accessibilityRole="header">Seller Wallet</Text>
+          <Text style={styles.muted}>Manage your earnings, withdrawals and transactions.</Text>
+          <View style={compact ? styles.stack : styles.row}>
+            <View style={!compact && styles.action}><Button title="Add Funds" icon="add-outline" onPress={() => onNavigate("fund-wallet")} /></View>
+            <View style={!compact && styles.action}><Button title="Withdraw Now" icon="cash-outline" onPress={() => setWithdrawOpen(true)} /></View>
+          </View>
+        </View>
+        <View style={compact ? styles.stack : styles.row}>
+          <WalletMetric compact={compact} label="Total Balance" value={balance} detail="Available in your wallet" icon="wallet-outline" tone="purple" />
+          <WalletMetric compact={compact} label="Withdrawable Balance" value={Math.max(0, balance)} detail="Available for withdrawal" icon="cash-outline" tone="green" />
+        </View>
+        <View style={compact ? styles.stack : styles.row}>
+          <WalletMetric compact={compact} label="Total Commission" value={commission} detail="All-time admin commission" icon="stats-chart-outline" tone="orange" />
+          <WalletMetric compact={compact} label="Pending Balance" value={pending} detail="Processing withdrawal amount" icon="notifications-outline" tone="blue" />
+        </View>
+        {balance < 0 && <Notice warning message={`Wallet amount due: ${formatMoney(-balance)}.`} />}
+        {!withdrawOpen && <Notice message={notice} />}
+        <View style={styles.panel}>
+          <Text style={styles.title} accessibilityRole="header">Wallet Overview</Text>
+          <View style={styles.earnings}>
+            <Text style={styles.metricLabel}>This Month Earnings</Text>
+            <Text style={[styles.metricValue, { color: theme.primaryDark }]}>{formatMoney(monthEarnings)}</Text>
+            <Text style={styles.muted}>Completed product deliveries</Text>
+            {earningsByWeek.some(Boolean) && <View style={styles.chart} accessibilityRole="image" accessibilityLabel={earningsByWeek.map((value, week) => `From day ${week * 7 + 1}, ${formatMoney(value)}`).join(". ")}>
+              {earningsByWeek.map((value, week) => <View key={week} style={styles.chartColumn}>
+                <View style={styles.chartBarArea}>
+                  <View style={[styles.chartBar, { height: Math.max(2, Math.abs(value) / peakEarnings * 55), backgroundColor: value < 0 ? colors.danger : theme.primary }]} />
+                </View>
+                <Text style={styles.muted}>{week * 7 + 1}</Text>
+              </View>)}
+            </View>}
+          </View>
+          <Button title="View Statement" outline onPress={() => onNavigate("transactions")} />
+        </View>
+        <View style={[styles.panel, styles.withdrawPromo]}>
+          <Text style={styles.promoTitle} accessibilityRole="header">Withdraw Money</Text>
+          <Text style={styles.promoText}>Transfer your earnings to your bank account securely.</Text>
+          <Button title="Withdraw Now" outline onPress={() => setWithdrawOpen(true)} />
+        </View>
+        <View style={styles.panel}>
+          <Text style={styles.title} accessibilityRole="header">Account Details</Text>
+          <DataRow icon="business-outline" title={bank.bankName || "Bank details not added"}
+            subtitle={bank.accountNumber ? `${bank.accountType || "Account"} · •••• ${String(bank.accountNumber).slice(-4)}${bank.ifsc ? ` · IFSC ${bank.ifsc}` : ""}` : "Add an account to withdraw funds"}
+            status={bank.verifiedAt ? "Verified" : undefined} statusStyle={styles.verified} />
+          <Button title={bank.accountNumber ? "Change Account" : "Add Bank Account"} outline onPress={() => onNavigate("bank")} />
+        </View>
+      </> : <>
+        <View style={[styles.balance, { backgroundColor: theme.primary }]}>
+          <Text style={[styles.balanceLabel, { color: theme.onPrimaryMuted }]}>Available wallet balance</Text>
+          <Text style={styles.balanceValue}>{formatMoney(balance)}</Text>
+          <Text style={[styles.balanceNote, { color: theme.onPrimaryMuted }]}>Total credited {formatMoney(wallet.totalCredited)}</Text>
+        </View>
+        <Button title="Add money" outline onPress={() => onNavigate("fund-wallet")} />
+        <Text style={styles.title}>Withdraw earnings</Text>
+        {withdrawalForm}
+      </>}
+      <View style={seller ? styles.panel : styles.stack}>
+        <Text style={styles.title} accessibilityRole="header">{seller ? "Recent Transactions" : "Wallet activity"}</Text>
+        {history.length ? history.map((entry, index) => {
+          const order = entry.order?.orderNumber || entry.orderNumber;
+          const heading = entry.product?.name || entry.description || entry.type || order || "Wallet entry";
+          const amountText = formatMoney(entry.netAmount ?? entry.amount ?? entry.payoutAmount ?? 0);
+          return <DataRow key={entry._id || `${heading}-${index}`} title={heading} subtitle={`${entry.status || entry.type || "Processed"} · ${new Date(entry.createdAt || entry.paidAt || Date.now()).toLocaleDateString()}`} right={amountText} icon="swap-horizontal-outline" />;
+        }) : <EmptyState title="No wallet activity" detail="Payouts, credits, withdrawals and wallet transactions will appear here." icon="wallet-outline" />}
+      </View>
+      {seller && <View style={styles.panel}>
+        <Text style={styles.title} accessibilityRole="header">Quick Actions</Text>
+        <DataRow title="Withdraw Money" icon="cash-outline" onPress={() => setWithdrawOpen(true)} />
+        <DataRow title="View Settlements" icon="receipt-outline" onPress={() => onNavigate("payouts")} />
+        <DataRow title="Transaction History" icon="swap-horizontal-outline" onPress={() => onNavigate("transactions")} />
+        <Button title="Download Statement" icon="download-outline" outline loading={exporting} onPress={downloadStatement} />
+        <Notice message={statementNotice} />
+        <Notice message={statementError} error />
+      </View>}
+      {seller && <View style={styles.panel}>
+        <Text style={styles.title} accessibilityRole="header">Important Information</Text>
+        <Text style={styles.muted}>Complete your bank details before requesting a withdrawal.</Text>
+        <Text style={styles.muted}>Withdrawals are processed after admin approval. Rejected requests return to your wallet.</Text>
+        <DataRow title="Wallet support" icon="help-circle-outline" onPress={() => onNavigate("support")} />
+      </View>}
+      <Button title="Refresh wallet" outline icon="refresh-outline" onPress={onRefresh} />
+      {seller && <Modal visible={withdrawOpen} transparent animationType="fade" onRequestClose={() => setWithdrawOpen(false)}>
+        <View style={styles.overlay}>
+          <ScrollView style={styles.dialog} contentContainerStyle={styles.dialogContent} keyboardShouldPersistTaps="handled">
+            <Text style={styles.heading} accessibilityRole="header">Withdraw Money</Text>
+            <Text style={styles.muted}>Available balance {formatMoney(balance)}</Text>
+            {withdrawalForm}
+            <Button title="Close" outline onPress={() => setWithdrawOpen(false)} />
+          </ScrollView>
+        </View>
+      </Modal>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: 13 },
+  row: { flexDirection: "row", gap: 12 },
+  action: { flex: 1 },
+  panel: { ...portalPanel, gap: 12, padding: 14 },
+  metric: { flexGrow: 1, flexBasis: 0, minWidth: 0, gap: 7 },
+  metricIcon: { width: 36, height: 36, borderRadius: 9, justifyContent: "center", alignItems: "center" },
+  metricLabel: { color: colors.ink, fontSize: 13, fontWeight: "800" },
+  metricValue: { fontSize: 21, fontWeight: "900" },
+  heading: { color: colors.ink, fontSize: 24, fontWeight: "900" },
+  muted: { color: colors.muted, fontSize: 12, lineHeight: 17 },
+  earnings: { gap: 5, padding: 14, borderRadius: 9, backgroundColor: "#faf8ff" },
+  chart: { flexDirection: "row", marginTop: 6, gap: 8 },
+  chartColumn: { flex: 1, alignItems: "center", gap: 4 },
+  chartBarArea: { width: "100%", height: 55, justifyContent: "flex-end", alignItems: "center", borderBottomWidth: 1, borderColor: "#e5dcfa" },
+  chartBar: { width: "60%", maxWidth: 25, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  withdrawPromo: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
+  promoTitle: { color: colors.surface, fontSize: 18, fontWeight: "900" },
+  promoText: { color: colors.onPrimaryMuted, fontSize: 13 },
+  verified: { color: colors.success, fontWeight: "800", fontSize: 12 },
+  overlay: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0008", padding: 18 },
+  dialog: { flexGrow: 0, width: "100%", maxWidth: 460, maxHeight: "90%", backgroundColor: colors.surface, borderRadius: 16 },
+  dialogContent: { padding: 18, gap: 12 },
+  balance: { backgroundColor: colors.primary, borderRadius: 18, padding: 20, minHeight: 140, justifyContent: "center", gap: 5 },
+  balanceLabel: { fontSize: 13, fontWeight: "700" },
+  balanceValue: { color: "white", fontSize: 31, fontWeight: "900" },
+  balanceNote: { fontSize: 12, marginTop: 4 },
+  title: { color: colors.ink, fontSize: 18, fontWeight: "900", marginTop: 5 },
+});

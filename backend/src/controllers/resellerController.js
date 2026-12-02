@@ -223,7 +223,7 @@ export const updateBankDetails = asyncHandler(async (req, res) => {
   if (!reseller) { res.status(404); throw new Error("Reseller account not found"); }
   res.json(reseller);
 });
-const sellerAvailable = async product => !product?.seller || Boolean(await Seller.exists({ _id: product.seller._id || product.seller, approvalStatus: "approved", walletBalance: { $gte: -(await sellerDebtLimit()) } }));
+export const sellerAvailable = async product => !product?.seller || Boolean(await Seller.exists({ _id: product.seller._id || product.seller, approvalStatus: "approved", walletBalance: { $gte: -(await sellerDebtLimit()) } }));
 export const products = asyncHandler(async (_req, res) => {
   const limit = await sellerDebtLimit();
   const rows = await Product.find(resellerCatalogFilter).select("name sku shortDescription manufacturerBrand price offerPrice stock isStockManageable tags category mainImage imageVariants resellerPricing seller sellerEnabled approvalStatus status").populate("category", "name").populate("seller", "companyName sellerNumber approvalStatus walletBalance").sort({ name: 1 });

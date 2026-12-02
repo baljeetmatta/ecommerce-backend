@@ -1,3 +1,4 @@
+import { getDailyProductEngagement } from "../controllers/productEngagementController.js";
 import { getOrderActivity } from "../controllers/orderActivityController.js";
 import express from "express";
 import { authorize, protect, protectReseller } from "../middleware/authMiddleware.js";
@@ -23,6 +24,7 @@ router.get("/wallet/payment-methods", protectReseller, walletPaymentMethods);
 router.post("/wallet/payment", protectReseller, createWalletPayment);
 router.post("/wallet/payment/verify", protectReseller, verifyWalletPayment);
 router.get("/products", protectReseller, products);
+router.get("/product-engagement/:productId/daily", protectReseller, getDailyProductEngagement);
 router.route("/my-links").get(protectReseller, links).post(protectReseller, createLink);
 router.get("/orders", protectReseller, orders);
 router.route("/withdrawals").get(protectReseller, withdrawals).post(protectReseller, requestWithdrawal);

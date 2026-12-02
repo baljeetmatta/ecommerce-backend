@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { searchSuggestions } from "../utils/searchSuggestions.js";
 
-export default function SearchAutocomplete({ products, query, onChange, onSubmit, onSelect, imageFor, formatPrice, onImageError, mobileOpen }) {
+export default function SearchAutocomplete({ products, categoryName, query, onChange, onSubmit, onSelect, imageFor, formatPrice, onImageError, mobileOpen }) {
   const id = useId();
   const container = useRef(null);
   const [focused, setFocused] = useState(false);
@@ -21,7 +21,7 @@ export default function SearchAutocomplete({ products, query, onChange, onSubmit
   };
   return <div className="searchAutocomplete" ref={container} onBlur={event => { if (!container.current?.contains(event.relatedTarget)) { setFocused(false); setActive(-1); } }}>
     <form className={mobileOpen ? "storeSearch open" : "storeSearch"} role="search" onSubmit={event => { setDismissed(true); setActive(-1); onSubmit(event); }}>
-      <input value={query} onChange={event => { onChange(event.target.value); setDismissed(false); setActive(-1); }} onFocus={() => { setFocused(true); setDismissed(false); }} onKeyDown={keyDown} type="search" placeholder="Search products, brands and more" aria-label="Search products, categories and brands" role="combobox" aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? `${id}-results` : undefined} aria-activedescendant={expanded && results[active] ? `${id}-option-${active}` : undefined} autoComplete="off" />
+      <input autoFocus={mobileOpen} value={query} onChange={event => { onChange(event.target.value); setDismissed(false); setActive(-1); }} onFocus={() => { setFocused(true); setDismissed(false); }} onKeyDown={keyDown} type="search" placeholder="Search products, brands and more" aria-label="Search products, categories and brands" role="combobox" aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? `${id}-results` : undefined} aria-activedescendant={expanded && results[active] ? `${id}-option-${active}` : undefined} autoComplete="off" />
       <button type="submit"><Search size={16} /><span>Search</span></button>
     </form>
     {expanded && <div className="searchAutocompleteDropdown">
@@ -29,7 +29,7 @@ export default function SearchAutocomplete({ products, query, onChange, onSubmit
       <div role="listbox" id={`${id}-results`} aria-label="Search suggestions">
         {results.map((product, index) => <button key={product._id} id={`${id}-option-${index}`} role="option" aria-selected={active === index} className={active === index ? "active" : ""} type="button" tabIndex={-1} onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => choose(product)}>
           <img src={imageFor(product)} alt="" onError={event => onImageError(event, product)} />
-          <span><strong>{product.name}</strong><small>{[product.manufacturerBrand || product.seller?.companyName, product.category?.name].filter(Boolean).join(" · ")}</small></span>
+          <span><strong>{product.name}</strong><small>{[product.manufacturerBrand || product.seller?.companyName, categoryName?.(product)].filter(Boolean).join(" · ")}</small></span>
           <b>{formatPrice(product.offerPrice ?? product.price)}</b>
         </button>)}
       </div>

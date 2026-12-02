@@ -1,17 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from 'react-native';
-import { createContext, PropsWithChildren, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createCategoryCatalog } from '@/lib/categories';
 import { api } from '@/lib/api';
 import { availableStock, productPrice, mergeCarts } from '@/lib/commerce';
 import { useAuth } from './AuthContext';
 import type { CartItem, Product, Storefront, Variant } from '@/types';
 const empty:Storefront={products:[],featuredProducts:[],categories:[],heroItems:[],settings:{}};
-type Value={store:Storefront;loading:boolean;error:string;cart:CartItem[];wishlist:Product[];reload:()=>Promise<void>;addToCart:(p:Product,v?:Variant)=>boolean;setQuantity:(key:string,q:number)=>void;removeFromCart:(key:string)=>void;clearCart:()=>void;toggleWishlist:(p:Product)=>void;cartCount:number;subtotal:number;syncError:string;retryCart:()=>void};
+type Value={store:Storefront;categoryCatalog:ReturnType<typeof createCategoryCatalog>;loading:boolean;initialLoading:boolean;error:string;cart:CartItem[];wishlist:Product[];reload:()=>Promise<void>;addToCart:(p:Product,v?:Variant)=>boolean;setQuantity:(key:string,q:number)=>void;removeFromCart:(key:string)=>void;clearCart:()=>void;toggleWishlist:(p:Product)=>void;cartCount:number;subtotal:number;syncError:string;retryCart:()=>void};
 const ShopContext=createContext<Value>({} as Value);
 export function ShopProvider({children}:PropsWithChildren){
  const {customer,ready}=useAuth(); const owner=String(customer?.id||customer?._id||'guest');
  const [store,setStore]=useState(empty); const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [cart,setCart]=useState<CartItem[]>([]);const [wishlist,setWishlist]=useState<Product[]>([]); const [loadedOwner,setLoadedOwner]=useState('');const [cartRevision,setCartRevision]=useState(0);const [syncError,setSyncError]=useState('');
  const currentOwner=useRef(owner);currentOwner.current=owner; const version=useRef(0);const loadingStore=useRef(false);const syncQueue=useRef<Promise<void>>(Promise.resolve());
+ const categoryCatalog=useMemo(()=>createCategoryCatalog(store.categories),[store.categories]);
  const reload=async()=>{if(loadingStore.current)return;loadingStore.current=true;setLoading(true);setError('');try{const [boot,catalog]=await Promise.all([api.bootstrap(),api.catalog()]);const products=catalog.products||[];const ids=new Set(catalog.featuredProductIds||[]);setStore({...empty,...boot,...catalog,featuredProducts:products.filter((p:Product)=>p.displayType!=='Reel'&&ids.has(p._id))});}catch(e:any){setError(e.message)}finally{setLoading(false);loadingStore.current=false}};
  useEffect(()=>{void reload()},[]);
  useEffect(()=>{if(!ready)return;let cancelled=false;setLoadedOwner('');setCart([]);setWishlist([]);setSyncError('');(async()=>{
@@ -46,6 +48,6 @@ export function ShopProvider({children}:PropsWithChildren){
  const removeFromCart=(key:string)=>setCart(items=>items.filter(i=>i.key!==key));const clearCart=()=>setCart([]);
  const toggleWishlist=(p:Product)=>setWishlist(items=>items.some(i=>i._id===p._id)?items.filter(i=>i._id!==p._id):[...items,p]);
  const subtotal=cart.reduce((n,i)=>n+productPrice(i.product,i.variant)*i.quantity,0);const cartCount=cart.reduce((n,i)=>n+i.quantity,0);
- return <ShopContext.Provider value={{store,loading,error,cart,wishlist,reload,addToCart,setQuantity,removeFromCart,clearCart,toggleWishlist,cartCount,subtotal,syncError,retryCart:()=>{if(loadedOwner===owner&&owner!=="guest")void api.saveCart(cart).then(()=>setSyncError("")).catch(e=>setSyncError(e.message));else setCartRevision(v=>v+1)}}}>{children}</ShopContext.Provider>;
+ return <ShopContext.Provider value={{store,categoryCatalog,loading,initialLoading:loading && store === empty,error,cart,wishlist,reload,addToCart,setQuantity,removeFromCart,clearCart,toggleWishlist,cartCount,subtotal,syncError,retryCart:()=>{if(loadedOwner===owner&&owner!=="guest")void api.saveCart(cart).then(()=>setSyncError("")).catch(e=>setSyncError(e.message));else setCartRevision(v=>v+1)}}}>{children}</ShopContext.Provider>;
 }
 export const useShop=()=>useContext(ShopContext);

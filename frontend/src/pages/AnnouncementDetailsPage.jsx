@@ -1,8 +1,9 @@
+import ShopBenefits from "../components/ShopBenefits.jsx";
 import { useEffect, useRef } from "react";
 import { announcementKey, announcementLink, announcementPreview, visibleAnnouncements } from "../utils/announcements.js";
 import "../styles/announcements.css";
 
-export default function AnnouncementDetailsPage({ announcements = [], audience, selectedId, route, loading, error, embedded = false }) {
+export default function AnnouncementDetailsPage({ announcements = [], audience, selectedId, route, loading, error, benefitItems, embedded = false }) {
   const items = visibleAnnouncements(announcements, audience);
   const selected = items.find(item => announcementKey(item, announcements) === selectedId);
   const heading = useRef(null);
@@ -33,5 +34,6 @@ export default function AnnouncementDetailsPage({ announcements = [], audience, 
       </table></div>
       {!loading && !items.length && <p>No announcements available.</p>}
     </section>
+    {audience === "customer" && !embedded && <ShopBenefits items={benefitItems} />}
   </Container>;
 }

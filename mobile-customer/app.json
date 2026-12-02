@@ -9,6 +9,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      ["expo-media-library", {"photosPermission":"Allow HRS Basket to save reels to your video library.","savePhotosPermission":"Allow HRS Basket to save reels to your video library.","granularPermissions":["video"]}],
       "expo-video",
       "expo-document-picker",
       "expo-font",
@@ -25,12 +26,24 @@
         "backgroundColor": "#e9f5ec"
       }
     },
+    "extra": {
+      "apiUrl": "https://ebackend.hrsbasket.com/api",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6993c5e8-49c4-493a-88a1-ac2f1c13558d"
+      }
+    },
     "web": {
       "bundler": "metro",
       "output": "static"
     },
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "owner": "baljeetmattas-organization"
   }
 }

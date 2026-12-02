@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "HRS Basket Seller",
+    "slug": "hrs-basket-seller",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "hrsbasketseller",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-document-picker"
+    ],
+    "android": {
+      "package": "com.hrsbasket.seller",
+      "adaptiveIcon": {
+        "backgroundColor": "#edf5ef"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.hrsbasket.seller",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
+    },
+    "extra": {
+      "apiUrl": "https://ebackend.hrsbasket.com/api",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "130e3ff2-e285-4bea-8472-9a0b29050ed7"
+      }
+    },
+    "owner": "baljeetmattas-organization"
+  }
+}
