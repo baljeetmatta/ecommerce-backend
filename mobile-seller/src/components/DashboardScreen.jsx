@@ -7,7 +7,7 @@ import { SellerReferralCard } from "@/screens/ReferralsScreen";
 import Announcements from "@/components/Announcements";
 import { Button, DataRow, Notice, SelectChips } from "@/components/Ui";
 import { api, formatMoney, publicUrl } from "@/lib/api";
-import { isReturn } from "@/lib/business.mjs";
+import { isReturn, orderPaymentMode } from "@/lib/business.mjs";
 import { countsAsSale, resellerSalesSeries, resellerSetup, resellerTopProducts, sellerSetup, sum } from "@/lib/dashboard.mjs";
 import { colors, portalPanel, usePartnerTheme } from "@/theme";
 
@@ -39,7 +39,7 @@ const dashboardTones = {
   rose: { ink: "#9a3155", accent: "#bf426d", tint: "#fdeaf1", border: "#f5cfdf" },
 };
 const sellerMetricTones = ["blue", "emerald", "violet", "teal", "amber", "rose"];
-const resellerMetricTones = ["blue", "teal", "violet", "amber", "emerald", "emerald", "rose", "amber"];
+const resellerMetricTones = ["blue", "emerald", "amber", "violet", "blue", "emerald", "rose", "amber"];
 const quickTones = ["violet", "blue", "rose", "emerald", "teal", "amber"];
 
 const summaryColors = ["#2870db","#ec8a22","#e84b5d","#ec8a22","#18a564","#e84b5d","#e23e86"];
@@ -70,29 +70,31 @@ function AccountSummary({ account, seller, onNavigate }) {
   const avatar = account.profileImage || account.customer?.profileImage;
   const status = seller ? account.approvalStatus === "approved" ? "Verified" : "Unverified" : account.status || "Pending";
   const unverified = seller && account.approvalStatus !== "approved";
-  return <View style={[styles.panel, styles.account, seller ? styles.sellerAccount : styles.resellerAccount]}>
-    <View pointerEvents="none" style={styles.accountGlow} />
-    <View pointerEvents="none" style={styles.accountRing} />
+  return <View style={[styles.panel, styles.account, styles.accountBackground]}>
+    {!seller && <>
+      <View pointerEvents="none" style={styles.accountGlow} />
+      <View pointerEvents="none" style={styles.accountRing} />
+    </>}
     <View style={styles.accountCopy}>
-      <Text style={styles.accountRole}>{seller ? "Seller dashboard" : "Reseller dashboard"}</Text>
+      {!seller && <Text style={styles.accountRole}>Reseller dashboard</Text>}
       <View style={styles.wrap}>
-        <Text accessibilityRole="header" style={styles.name}>{name || (seller ? "Seller" : "Reseller")}</Text>
-        <Text style={[styles.badge, unverified ? {backgroundColor:"#614b23", color:"#ffe1a1"} : {backgroundColor:"#169c4b", color:"#fff"}]}>{status}</Text>
+        <Text accessibilityRole="header" style={[styles.name, seller && styles.sellerAccountName]}>{name || (seller ? "Seller" : "Reseller")}</Text>
+        <Text style={[styles.badge, seller && styles.sellerAccountBadge, unverified ? {backgroundColor:"#614b23", color:"#ffe1a1"} : {backgroundColor:"#169c4b", color:"#fff"}]}>{status}</Text>
         {!!gst && <Text style={styles.gst}>GST</Text>}
       </View>
-      {!!business && business !== name && <Text style={styles.accountBusiness}>{business}</Text>}
-      {!!account.email && <Text selectable style={styles.accountContact}>{account.email}</Text>}
-      {!!account.mobile && <Text selectable style={styles.accountContact}>{account.mobile}</Text>}
-      <Text style={styles.accountMeta}>{seller ? "Seller ID" : "Reseller ID"}: {account.sellerNumber || account.resellerId || "—"}</Text>
-      {!seller && !!account.city && <Text style={styles.accountMeta}>{account.city}</Text>}
-      {!!gstin && <Text style={styles.accountMeta}>GSTIN: {gstin}</Text>}
-      {!!joined && <Text style={styles.accountMeta}>Joined: {joined}</Text>}
+      {!!business && business !== name && <Text style={[styles.accountBusiness, styles.accountBusinessMuted]}>{business}</Text>}
+      {!!account.email && <Text selectable style={[styles.accountContact, styles.accountContactMuted]}>{account.email}</Text>}
+      {!!account.mobile && <Text selectable style={[styles.accountContact, styles.accountContactMuted]}>{account.mobile}</Text>}
+      <Text style={[styles.accountMeta, styles.accountMetaMuted]}>{seller ? "Seller ID" : "Reseller ID"}: {account.sellerNumber || account.resellerId || "—"}</Text>
+      {!seller && !!account.city && <Text style={[styles.accountMeta, styles.accountMetaMuted]}>{account.city}</Text>}
+      {!!gstin && <Text style={[styles.accountMeta, styles.accountMetaMuted]}>GSTIN: {gstin}</Text>}
+      {!!joined && <Text style={[styles.accountMeta, styles.accountMetaMuted]}>Joined: {joined}</Text>}
     </View>
     <View style={styles.accountActions}>
-      <View style={styles.avatar}>
+      <View style={[styles.avatar, styles.accountAvatarAccent]}>
         {avatar ? <Image source={{uri:publicUrl(avatar)}} style={styles.avatarImage} /> : <Ionicons name="person-outline" size={28} color="#e2fff0" />}
       </View>
-      <Pressable accessibilityRole="button" style={styles.accountEdit} onPress={() => onNavigate("profile")}><Text style={styles.accountEditText}>Edit Profile</Text></Pressable>
+      <Pressable accessibilityRole="button" style={[styles.accountEdit, styles.accountEditAccent]} onPress={() => onNavigate("profile")}><Text style={[styles.accountEditText, styles.accountEditAccentText]}>Edit Profile</Text></Pressable>
     </View>
   </View>;
 }
@@ -209,20 +211,34 @@ function Metrics({ cards, seller, onNavigate }) {
         accessibilityRole="button"
         onPress={() => onNavigate(route, params)}
         style={({pressed}) => [
-          styles.metric, {width:cardWidth, backgroundColor:tint, borderColor:border},
-          gradient(`linear-gradient(145deg, #ffffff, ${tint} 88%)`), pressed && styles.pressed
+          styles.metric, {width:cardWidth, backgroundColor: seller ? tint : colors.surface, borderColor:border},
+          seller && gradient(`linear-gradient(145deg, #ffffff, ${tint} 88%)`), pressed && styles.pressed
         ]}
       >
-        <View pointerEvents="none" style={[styles.metricGlow, {backgroundColor:tint, borderColor:border}]} />
-        <View style={styles.heading}>
-          <View style={[styles.metricIcon, {backgroundColor:accent}]}><Ionicons name={icon} size={20} color="#fff" /></View>
-          <Ionicons name="chevron-forward" size={15} color={ink} />
-        </View>
-        <View style={styles.metricCopy}>
-          <Text style={styles.metricLabel}>{label}</Text>
-          <Text style={[styles.value, {color:ink}]}>{value}</Text>
-          {!!note && <Text style={[styles.metricNote, {color:ink}]}>{note}</Text>}
-        </View>
+        {seller ? <>
+          <View pointerEvents="none" style={[styles.metricGlow, {backgroundColor:tint, borderColor:border}]} />
+          <View style={styles.heading}>
+            <View style={[styles.metricIcon, {backgroundColor:accent}]}><Ionicons name={icon} size={20} color="#fff" /></View>
+            <Ionicons name="chevron-forward" size={15} color={ink} />
+          </View>
+          <View style={styles.metricCopy}>
+            <Text style={styles.metricLabel}>{label}</Text>
+            <Text style={[styles.value, {color:ink}]}>{value}</Text>
+            {!!note && <Text style={[styles.metricNote, {color:ink}]}>{note}</Text>}
+          </View>
+        </> : <>
+          <View style={styles.resellerMetricRow}>
+            <View style={[styles.metricIcon, { backgroundColor: accent }]}><Ionicons name={icon} size={20} color="#fff" /></View>
+            <View style={styles.resellerMetricCopy}>
+              <Text style={styles.metricLabel}>{label}</Text>
+              <Text style={[styles.resellerMetricValue, { color: ink }]}>{value}</Text>
+            </View>
+          </View>
+          <View style={[styles.heading, styles.resellerMetricFooter]}>
+            <Text style={[styles.metricNote, { color: ink }]}>View details</Text>
+            <Ionicons name="chevron-forward" size={15} color={ink} />
+          </View>
+        </>}
       </Pressable>;
     })}
   </View>;
@@ -311,13 +327,42 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
   const [linkError, setLinkError] = useState("");
   const storeId = account.id || account._id || account.sellerNumber;
 
-  const recentOrdersPanel = <Panel title="Recent Orders" icon="receipt-outline" tone="blue" action="View All" onAction={() => onNavigate("orders", seller ? {tab:"all"} : undefined)}>
+  const recentOrdersPanel = <Panel title="Recent Orders" icon={seller ? undefined : "receipt-outline"} tone="blue" action="View All" onAction={() => onNavigate("orders", seller ? {tab:"all"} : undefined)}>
       {recent.slice(0, seller ? 5 : 3).map(order => {
-        const status = (seller && order.items?.[0]?.sellerStatus) || order.status;
-        const amount = seller ? sum(order.items || [], item => Number(item.price) * Number(item.quantity)) : order.grandTotal;
-        const customer = seller && (order.customer?.name || order.address?.name);
-        return <DataRow key={order._id || order.orderNumber} title={order.orderNumber} subtitle={[dateLabel(order.createdAt, true),customer].filter(Boolean).join(" · ")} status={status} statusStyle={[styles.status, orderTone(status, seller)]}
-          right={formatMoney(amount)} icon="receipt-outline" onPress={() => onNavigate("orders", {orderId:order._id})} />;
+        const key = order._id || order.orderNumber;
+        const onPress = () => onNavigate("orders", {orderId:order._id});
+        const date = dateLabel(order.createdAt, true);
+        if (!seller) return <DataRow key={key} title={order.orderNumber} subtitle={date}
+          status={order.status} statusStyle={[styles.status, orderTone(order.status, false)]}
+          right={formatMoney(order.grandTotal)} icon="receipt-outline" onPress={onPress} />;
+
+        const status = order.items?.[0]?.sellerStatus || order.status;
+        const amount = sum(order.items || [], item => Number(item.price) * Number(item.quantity));
+        const customer = order.customer?.name || order.address?.name || "Customer";
+        const time = date && !/^\d{4}-\d{2}-\d{2}$/.test(order.createdAt)
+          ? new Date(order.createdAt).toLocaleTimeString("en-IN", {hour:"numeric", minute:"2-digit", hour12:true})
+          : "";
+        const location = [order.address?.city, order.address?.state].filter(Boolean).join(", ");
+        const cod = orderPaymentMode(order) === "COD";
+        return <Pressable key={key} accessibilityRole="button" onPress={onPress} style={styles.recentOrder}>
+          <View style={styles.recentOrderRow}>
+            <View style={styles.recentOrderMain}>
+              <Text style={styles.recentOrderValue}>{order.orderNumber}</Text>
+              {!!date && <Text style={styles.muted}>{[date, time].filter(Boolean).join(", ")}</Text>}
+            </View>
+            <View style={styles.recentOrderCustomer}>
+              <Text style={styles.recentOrderValue}>{customer}</Text>
+              {!!location && <Text style={styles.muted}>{location}</Text>}
+            </View>
+          </View>
+          <View style={[styles.recentOrderRow, styles.recentOrderFooter]}>
+            <View style={styles.recentOrderMain}>
+              <Text style={styles.recentOrderValue}>{formatMoney(amount)}</Text>
+              <Text style={[styles.status, cod ? styles.recentOrderCod : styles.recentOrderPrepaid]}>{cod ? "COD" : "Prepaid"}</Text>
+            </View>
+            {!!status && <Text style={[styles.status, orderTone(status, true), styles.recentOrderStatus]}>{status}</Text>}
+          </View>
+        </Pressable>;
       })}
       {!recent.length && <Text style={styles.muted}>{seller ? "Your latest orders will appear here." : "Orders from your shared links will appear here."}</Text>}
     </Panel>;
@@ -330,9 +375,13 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
       <Text style={styles.newOrderText}>{(activity.pendingOrders || []).map(order => order.orderNumber).filter(Boolean).join(", ")}</Text>
     </Panel>}
     {seller && <Announcements items={announcements} role={role} show="media" />}
-    <Setup seller={seller} steps={seller ? sellerSetup(account) : resellerSetup(account)} onNavigate={onNavigate} />
-    <Text accessibilityRole="header" style={styles.sectionTitle}>At a glance</Text>
+    {seller && <Setup seller steps={sellerSetup(account)} onNavigate={onNavigate} />}
+    <View style={styles.metricCopy}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{seller ? "At a glance" : "Dashboard Overview"}</Text>
+      {!seller && <Text style={styles.muted}>Your business at a glance</Text>}
+    </View>
     <Metrics seller={seller} cards={cards} onNavigate={onNavigate} />
+    {!seller && <Setup seller={false} steps={resellerSetup(account)} onNavigate={onNavigate} />}
     <Panel title="Quick Actions" icon="flash-outline" tone="amber">
       <View style={styles.quick}>{(seller ? sellerActions : resellerActions).map(([label, icon, route, params], index) => {
         const {ink, accent, tint, border} = dashboardTones[quickTones[index % quickTones.length]];
@@ -397,8 +446,15 @@ const styles = StyleSheet.create({
   heading:{flexDirection:"row", justifyContent:"space-between", alignItems:"center", gap:8},
   title:{flexShrink:1, color:colors.ink, fontWeight:"900", fontSize:17},
   account:{flexDirection:"row", alignItems:"flex-start", gap:12, padding:18, borderWidth:0, borderRadius:23, overflow:"hidden"},
-  sellerAccount:{backgroundColor:"#41168b", ...gradient("linear-gradient(120deg, #2d115f, #5321a6 63%, #773cc5)")},
-  resellerAccount:{backgroundColor:"#07554d", ...gradient("linear-gradient(120deg, #063b46, #086359 63%, #098474)")},
+  accountBackground:{backgroundColor:"#101d17", ...gradient("linear-gradient(110deg, #101d17, #1b3020)")},
+  sellerAccountName:{fontSize:20, fontWeight:"600"},
+  sellerAccountBadge:{borderRadius:20, fontSize:10, textTransform:"uppercase"},
+  accountBusinessMuted:{color:"#d4dfd7", fontSize:14, fontWeight:"400", marginTop:3},
+  accountContactMuted:{color:"#b8c5bd", fontSize:14},
+  accountMetaMuted:{color:"#a7b8ad"},
+  accountAvatarAccent:{width:80, height:80, borderWidth:0, backgroundColor:"#099982", ...gradient("linear-gradient(145deg, #20cc60, #099982)")},
+  accountEditAccent:{backgroundColor:"#20cc60", borderRadius:9},
+  accountEditAccentText:{color:"#10251a"},
   accountGlow:{position:"absolute", width:208, height:208, borderRadius:104, right:-58, top:-106, borderColor:"#ffffff36", borderWidth:1, backgroundColor:"#ffffff19"},
   accountRing:{position:"absolute", width:174, height:174, borderRadius:87, right:-44, top:-89, borderColor:"#ffffff40", borderWidth:1},
   accountRole:{color:"#fff", fontSize:11, fontWeight:"700", marginBottom:5},
@@ -439,6 +495,15 @@ const styles = StyleSheet.create({
   newOrderText:{color:"#173b64"},
   newOrderAction:{backgroundColor:"#1d4ed8", paddingHorizontal:9, paddingVertical:4, borderRadius:8},
   setupProgress:{color:"#159257", backgroundColor:"#edfaf3", fontWeight:"800", padding:10, borderRadius:9},
+  recentOrder:{borderTopWidth:StyleSheet.hairlineWidth, borderTopColor:colors.line, paddingTop:14, paddingBottom:4, gap:12},
+  recentOrderRow:{flexDirection:"row", gap:12},
+  recentOrderMain:{flex:1.65, minWidth:0, gap:5},
+  recentOrderCustomer:{flex:1, minWidth:0, gap:5},
+  recentOrderValue:{color:colors.ink, fontSize:14, fontWeight:"800"},
+  recentOrderFooter:{alignItems:"flex-end"},
+  recentOrderStatus:{alignSelf:"flex-end", maxWidth:"46%", textAlign:"center"},
+  recentOrderCod:{backgroundColor:"#ffedcc", color:"#864100"},
+  recentOrderPrepaid:{backgroundColor:"#dcf6ea", color:"#056649"},
   status:{paddingHorizontal:8, paddingVertical:4, borderRadius:20, fontSize:11, fontWeight:"700", alignSelf:"flex-start"},
   salesPromo:{borderWidth:0, backgroundColor:"#4520cb", ...gradient("linear-gradient(110deg, #4520cb, #7723dd)")},
   resellerPromo:{borderWidth:0, backgroundColor:"#07534e", ...gradient("linear-gradient(110deg, #07534e, #08766f)")},
@@ -456,6 +521,10 @@ const styles = StyleSheet.create({
   bold:{color:colors.ink, fontWeight:"800"},
   link:{fontSize:12, fontWeight:"800", paddingVertical:4},
   metrics:{flexDirection:"row", flexWrap:"wrap", gap:10},
+  resellerMetricRow:{flexDirection:"row", alignItems:"center", gap:8, flex:1},
+  resellerMetricCopy:{flex:1, minWidth:0, gap:4},
+  resellerMetricValue:{fontSize:17, fontWeight:"900"},
+  resellerMetricFooter:{borderTopWidth:1, borderTopColor:colors.line, paddingTop:8},
   metric:{flexGrow:1, minHeight:118, gap:9, padding:13, borderWidth:1, borderRadius:17, overflow:"hidden"},
   metricGlow:{position:"absolute", top:-33, right:-19, width:88, height:88, borderRadius:44, borderWidth:1},
   metricLabel:{color:"#303649", fontSize:13, fontWeight:"700"},

@@ -1,24 +1,29 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "@/components/Typography";
+import SellerTransactionCard from "@/components/SellerTransactionCard";
 import { Button, DataRow, EmptyState, Field, Notice } from "@/components/Ui";
-import { formatMoney } from "@/lib/api";
+import { formatMoney, rowsFrom } from "@/lib/api";
 import { exportSellerStatement } from "@/lib/files";
 import { colors, portalPanel, usePartnerTheme } from "@/theme";
 
 const walletTones = {
-  purple: ["#6522cb", "#f1e8ff"],
-  green: ["#147745", "#ddf7e9"],
-  orange: ["#985b08", "#fff0d8"],
-  blue: ["#215da9", "#e7efff"],
+  green: { ink: colors.success, accent: colors.success, tint: "#e4f8ee", border: "#c3ecda" },
+  red: { ink: colors.danger, accent: colors.danger, tint: "#fdecea", border: "#f4cdc8" },
+  mint: { ink: "#0c684a", accent: "#16805e", tint: "#e0f6ef", border: "#bfe8da" },
+  neutral: { ink: "#414b5c", accent: "#556174", tint: "#edf1f6", border: "#dbe2ec" },
 };
 
 function WalletMetric({ label, value, detail, icon, tone, compact }) {
-  const [ink, surface] = walletTones[tone];
-  return <View style={[styles.panel, !compact && styles.metric]}>
-    <View style={[styles.metricIcon, { backgroundColor: surface }]}>
-      <Ionicons name={icon} size={20} color={ink} />
+  const { ink, accent, tint, border } = walletTones[tone];
+  const gradient = `linear-gradient(145deg, #ffffff, ${tint} 88%)`;
+  return <View style={[styles.panel, styles.metricCard, !compact && styles.metric,
+    { backgroundColor: tint, borderColor: border },
+    Platform.select({ web: { backgroundImage: gradient }, default: { experimental_backgroundImage: gradient } })]}>
+    <View pointerEvents="none" style={[styles.metricGlow, { backgroundColor: tint, borderColor: border }]} />
+    <View style={[styles.metricIcon, { backgroundColor: accent }]}>
+      <Ionicons name={icon} size={20} color={colors.surface} />
     </View>
     <Text style={styles.metricLabel}>{label}</Text>
     <Text style={[styles.metricValue, { color: ink }]}>{formatMoney(value)}</Text>
@@ -61,9 +66,21 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
   const monthEarnings = earningsByWeek.reduce((sum, value) => sum + value, 0);
   const peakEarnings = Math.max(1, ...earningsByWeek.map(Math.abs));
   const bank = wallet.bankDetails || {};
+  const sellerHistory = role === "seller" ? rowsFrom(transactions) : [];
   const history = role === "seller"
-    ? [...payouts, ...(wallet.adjustments || []), ...(wallet.repayments || []).map(entry => ({ ...entry, description: "Wallet repayment" })), ...withdrawals]
-      .sort((a, b) => new Date(b.createdAt || b.paidAt || 0) - new Date(a.createdAt || a.paidAt || 0))
+    ? sellerHistory.length ? sellerHistory : [
+      ...payouts.map(entry => ({
+        ...entry, type: entry.netAmount < 0 ? "Debit" : "Credit", status: "Completed",
+        description: entry.description || entry.product?.name || "Order settlement", date: entry.settledAt || entry.createdAt,
+      })),
+      ...(wallet.adjustments || []).map(entry => ({ ...entry, type: "Debit", status: "Completed", date: entry.createdAt })),
+      ...(wallet.repayments || []).map(entry => ({ ...entry, description: "Wallet repayment", type: "Credit", status: "Completed", date: entry.paidAt || entry.createdAt })),
+      ...withdrawals.map(entry => ({
+        ...entry, description: "Withdrawal to Bank A/c", type: "Debit",
+        status: ({ paid: "Success", approved: "Processing", pending: "Pending", rejected: "Rejected" })[entry.status] || entry.status,
+        date: entry.paidAt || entry.createdAt,
+      })),
+    ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
     : [...(wallet.transactions || transactions || []), ...withdrawals]
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   const request = async () => {
@@ -128,17 +145,17 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
           <Text style={styles.heading} accessibilityRole="header">Seller Wallet</Text>
           <Text style={styles.muted}>Manage your earnings, withdrawals and transactions.</Text>
           <View style={compact ? styles.stack : styles.row}>
-            <View style={!compact && styles.action}><Button title="Add Funds" icon="add-outline" onPress={() => onNavigate("fund-wallet")} /></View>
-            <View style={!compact && styles.action}><Button title="Withdraw Now" icon="cash-outline" onPress={() => setWithdrawOpen(true)} /></View>
+            <View style={!compact && styles.action}><Button title="Add Funds" icon="add-outline" color={colors.success} onPress={() => onNavigate("fund-wallet")} /></View>
+            <View style={!compact && styles.action}><Button title="Withdraw Now" icon="cash-outline" color={colors.danger} onPress={() => setWithdrawOpen(true)} /></View>
           </View>
         </View>
         <View style={compact ? styles.stack : styles.row}>
-          <WalletMetric compact={compact} label="Total Balance" value={balance} detail="Available in your wallet" icon="wallet-outline" tone="purple" />
-          <WalletMetric compact={compact} label="Withdrawable Balance" value={Math.max(0, balance)} detail="Available for withdrawal" icon="cash-outline" tone="green" />
+          <WalletMetric compact={compact} label="Total Balance" value={balance} detail="Available in your wallet" icon="wallet-outline" tone="green" />
+          <WalletMetric compact={compact} label="Withdrawable Balance" value={Math.max(0, balance)} detail="Available for withdrawal" icon="cash-outline" tone="red" />
         </View>
         <View style={compact ? styles.stack : styles.row}>
-          <WalletMetric compact={compact} label="Total Commission" value={commission} detail="All-time admin commission" icon="stats-chart-outline" tone="orange" />
-          <WalletMetric compact={compact} label="Pending Balance" value={pending} detail="Processing withdrawal amount" icon="notifications-outline" tone="blue" />
+          <WalletMetric compact={compact} label="Total Commission" value={commission} detail="All-time admin commission" icon="stats-chart-outline" tone="mint" />
+          <WalletMetric compact={compact} label="Pending Balance" value={pending} detail="Processing withdrawal amount" icon="notifications-outline" tone="neutral" />
         </View>
         {balance < 0 && <Notice warning message={`Wallet amount due: ${formatMoney(-balance)}.`} />}
         {!withdrawOpen && <Notice message={notice} />}
@@ -146,12 +163,12 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
           <Text style={styles.title} accessibilityRole="header">Wallet Overview</Text>
           <View style={styles.earnings}>
             <Text style={styles.metricLabel}>This Month Earnings</Text>
-            <Text style={[styles.metricValue, { color: theme.primaryDark }]}>{formatMoney(monthEarnings)}</Text>
+            <Text style={[styles.metricValue, { color: colors.success }]}>{formatMoney(monthEarnings)}</Text>
             <Text style={styles.muted}>Completed product deliveries</Text>
             {earningsByWeek.some(Boolean) && <View style={styles.chart} accessibilityRole="image" accessibilityLabel={earningsByWeek.map((value, week) => `From day ${week * 7 + 1}, ${formatMoney(value)}`).join(". ")}>
               {earningsByWeek.map((value, week) => <View key={week} style={styles.chartColumn}>
                 <View style={styles.chartBarArea}>
-                  <View style={[styles.chartBar, { height: Math.max(2, Math.abs(value) / peakEarnings * 55), backgroundColor: value < 0 ? colors.danger : theme.primary }]} />
+                  <View style={[styles.chartBar, { height: Math.max(2, Math.abs(value) / peakEarnings * 55), backgroundColor: value < 0 ? colors.danger : colors.success }]} />
                 </View>
                 <Text style={styles.muted}>{week * 7 + 1}</Text>
               </View>)}
@@ -162,7 +179,7 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
         <View style={[styles.panel, styles.withdrawPromo]}>
           <Text style={styles.promoTitle} accessibilityRole="header">Withdraw Money</Text>
           <Text style={styles.promoText}>Transfer your earnings to your bank account securely.</Text>
-          <Button title="Withdraw Now" outline onPress={() => setWithdrawOpen(true)} />
+          <Button title="Withdraw Now" outline color={colors.danger} onPress={() => setWithdrawOpen(true)} />
         </View>
         <View style={styles.panel}>
           <Text style={styles.title} accessibilityRole="header">Account Details</Text>
@@ -182,13 +199,25 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
         {withdrawalForm}
       </>}
       <View style={seller ? styles.panel : styles.stack}>
-        <Text style={styles.title} accessibilityRole="header">{seller ? "Recent Transactions" : "Wallet activity"}</Text>
-        {history.length ? history.map((entry, index) => {
+        <View style={styles.activityHeader}>
+          <Text style={styles.title} accessibilityRole="header">{seller ? "Recent Transactions" : "Wallet activity"}</Text>
+          {seller && <Pressable accessibilityRole="link" accessibilityLabel="View all transactions"
+            style={styles.activityLink} onPress={() => onNavigate("transactions")}>
+            <Text style={{ color: theme.primary, fontWeight: "800" }}>View All</Text>
+          </Pressable>}
+        </View>
+        {!history.length ? (
+          <EmptyState title="No wallet activity" detail="Payouts, credits, withdrawals and wallet transactions will appear here." icon="wallet-outline" />
+        ) : seller ? history.slice(0, 5).map((entry, index) => (
+          <SellerTransactionCard key={entry._id || index} entry={entry} />
+        )) : history.map((entry, index) => {
           const order = entry.order?.orderNumber || entry.orderNumber;
           const heading = entry.product?.name || entry.description || entry.type || order || "Wallet entry";
-          const amountText = formatMoney(entry.netAmount ?? entry.amount ?? entry.payoutAmount ?? 0);
-          return <DataRow key={entry._id || `${heading}-${index}`} title={heading} subtitle={`${entry.status || entry.type || "Processed"} · ${new Date(entry.createdAt || entry.paidAt || Date.now()).toLocaleDateString()}`} right={amountText} icon="swap-horizontal-outline" />;
-        }) : <EmptyState title="No wallet activity" detail="Payouts, credits, withdrawals and wallet transactions will appear here." icon="wallet-outline" />}
+          const amount = entry.netAmount ?? entry.amount ?? entry.payoutAmount ?? 0;
+          return <DataRow key={entry._id || `${heading}-${index}`} title={heading}
+            subtitle={`${entry.status || entry.type || "Processed"} · ${new Date(entry.createdAt || entry.paidAt || Date.now()).toLocaleDateString()}`}
+            right={formatMoney(amount)} icon="swap-horizontal-outline" />;
+        })}
       </View>
       {seller && <View style={styles.panel}>
         <Text style={styles.title} accessibilityRole="header">Quick Actions</Text>
@@ -221,24 +250,28 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
 }
 
 const styles = StyleSheet.create({
+  activityHeader: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: 8 },
+  activityLink: { minHeight: 44, justifyContent: "center" },
   stack: { gap: 13 },
   row: { flexDirection: "row", gap: 12 },
   action: { flex: 1 },
   panel: { ...portalPanel, gap: 12, padding: 14 },
   metric: { flexGrow: 1, flexBasis: 0, minWidth: 0, gap: 7 },
+  metricCard: { overflow: "hidden" },
+  metricGlow: { position: "absolute", width: 90, height: 90, borderRadius: 45, top: -33, right: -26, borderWidth: 1 },
   metricIcon: { width: 36, height: 36, borderRadius: 9, justifyContent: "center", alignItems: "center" },
   metricLabel: { color: colors.ink, fontSize: 13, fontWeight: "800" },
   metricValue: { fontSize: 21, fontWeight: "900" },
   heading: { color: colors.ink, fontSize: 24, fontWeight: "900" },
   muted: { color: colors.muted, fontSize: 12, lineHeight: 17 },
-  earnings: { gap: 5, padding: 14, borderRadius: 9, backgroundColor: "#faf8ff" },
+  earnings: { gap: 5, padding: 14, borderRadius: 9, backgroundColor: colors.successSoft },
   chart: { flexDirection: "row", marginTop: 6, gap: 8 },
   chartColumn: { flex: 1, alignItems: "center", gap: 4 },
   chartBarArea: { width: "100%", height: 55, justifyContent: "flex-end", alignItems: "center", borderBottomWidth: 1, borderColor: "#e5dcfa" },
   chartBar: { width: "60%", maxWidth: 25, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  withdrawPromo: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
+  withdrawPromo: { backgroundColor: colors.danger, borderColor: colors.danger },
   promoTitle: { color: colors.surface, fontSize: 18, fontWeight: "900" },
-  promoText: { color: colors.onPrimaryMuted, fontSize: 13 },
+  promoText: { color: colors.surface, fontSize: 13 },
   verified: { color: colors.success, fontWeight: "800", fontSize: 12 },
   overlay: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0008", padding: 18 },
   dialog: { flexGrow: 0, width: "100%", maxWidth: 460, maxHeight: "90%", backgroundColor: colors.surface, borderRadius: 16 },

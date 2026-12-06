@@ -90,7 +90,7 @@ export const sellerAuthStore = {
   clear() { if (sessionStorage.getItem("seller_impersonation_token")) this.clearImpersonation(); else { localStorage.removeItem("seller_token"); localStorage.removeItem("seller_user"); } }
 };
 
-const request = async (path, options = {}) => {
+const request = async (path, { anonymous = false, ...options } = {}) => {
   const method = String(options.method || "GET").toUpperCase();
   const attempts = method === "GET" && !options.signal ? 3 : 1;
   let response;
@@ -103,8 +103,8 @@ const request = async (path, options = {}) => {
         ...options,
         signal: options.signal || controller.signal,
         headers: {
-          "Content-Type": "application/json",
-          ...(authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}),
+          ...(!anonymous && { "Content-Type": "application/json" }),
+          ...(!anonymous && authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}),
           ...options.headers
         }
       });
@@ -256,14 +256,14 @@ export const api = withActionNotifications({
   uploadDocument,
   uploadResellerDocument: (file, purpose) => uploadDocument(file, purpose, resellerAuthStore.token || ""),
   uploadSellerRegistrationDocument,
-  storefront: () => request("/storefront"),
+  storefront: () => request("/storefront", { anonymous: true }),
   // v=2 bypasses any stale CDN entries created before storefront API responses
   // were changed from public caching to no-store.
-  storefrontBootstrap: () => request("/storefront?bootstrap=1&v=2"),
-  storefrontCatalog: () => request("/storefront/catalog?v=2"),
-  storefrontProduct: (productId) => request(`/storefront/catalog/${encodeURIComponent(productId)}?v=2`),
-  storefrontBlogPost: (slug) => request(`/storefront/blog/${encodeURIComponent(slug)}`),
-  storefrontPaymentMethods: () => request("/storefront/payment-methods"),
+  storefrontBootstrap: () => request("/storefront?bootstrap=1&v=2", { anonymous: true }),
+  storefrontCatalog: () => request("/storefront/catalog?v=2", { anonymous: true }),
+  storefrontProduct: (productId) => request(`/storefront/catalog/${encodeURIComponent(productId)}?v=2`, { anonymous: true }),
+  storefrontBlogPost: (slug) => request(`/storefront/blog/${encodeURIComponent(slug)}`, { anonymous: true }),
+  storefrontPaymentMethods: () => request("/storefront/payment-methods", { anonymous: true }),
   submitContactMessage: (payload) => request("/storefront/contact", { method: "POST", body: JSON.stringify(payload) }),
   subscribeNewsletter: (email) => request("/storefront/newsletter", { method: "POST", body: JSON.stringify({ email }) }),
   login: (payload) => request("/auth/login", { method: "POST", body: JSON.stringify(payload) }),

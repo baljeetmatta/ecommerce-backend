@@ -9,9 +9,8 @@ export default function MobileBottomNav({ label, items, active, onSelect }) {
     {items.map(({ id, label: itemLabel, icon, badge, hot, current }) => {
       const Icon = icons[icon] || Home;
       const selected = current ?? active === id;
-      return <button key={id} type="button" className={selected ? "mobileBottomNavItem active" : "mobileBottomNavItem"} aria-current={selected ? "page" : undefined} onClick={() => onSelect(id)}>
-        <span className="mobileBottomNavIcon">{icon === "reels" ? <ReelsNavIcon size={22} /> : <Icon size={22} strokeWidth={1.8} aria-hidden="true" />}{hot && <span className="reelsHotBadge">HOT</span>}{badge > 0 && <span className="mobileBottomNavBadge" aria-label={`${badge} items`}>{badge > 99 ? "99+" : badge}</span>}</span>
-        <span>{itemLabel}</span>
+      return <button key={id} type="button" aria-label={badge > 0 ? `${itemLabel}, ${badge} items` : itemLabel} className={selected ? "mobileBottomNavItem active" : "mobileBottomNavItem"} aria-current={selected ? "page" : undefined} onClick={() => onSelect(id)}>
+        <span className="mobileBottomNavIcon">{icon === "reels" ? <ReelsNavIcon size={22} /> : <Icon size={22} strokeWidth={1.8} aria-hidden="true" />}{hot && <span className="reelsHotBadge">HOT</span>}{badge > 0 && <span className="mobileBottomNavBadge" aria-hidden="true">{badge > 99 ? "99+" : badge}</span>}</span>
       </button>;
     })}
   </nav>;

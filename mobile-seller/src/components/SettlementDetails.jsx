@@ -1,16 +1,35 @@
-import { Modal, ScrollView, StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { Button, DataRow, Notice } from "@/components/Ui";
-import { formatMoney } from "@/lib/api";
+import { formatMoney, publicUrl } from "@/lib/api";
+import { orderItemThumbnail } from "@/lib/business.mjs";
 import { colors, portalPanel } from "@/theme";
 
 const number = value => Number(value) || 0;
 const date = value => value ? new Date(value).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—";
 const charge = value => `${value < 0 ? "+ " : "− "}${formatMoney(Math.abs(value))}`;
+const paymentTone = { ink: "#864100", tint: "#fff3df", border: "#f4ddba", icon: "card-outline" };
+const blockTones = {
+  "Order Value": { ink: "#194e9d", tint: "#e9f0ff", border: "#cfddff", icon: "receipt-outline" },
+  "Platform & Payment Charges": paymentTone,
+  "Platform charges": paymentTone,
+  "Shipping & Logistics": { ink: "#60278d", tint: "#f1e5fc", border: "#e4d3ff", icon: "cube-outline" },
+  "Reseller margin": { ink: "#075b69", tint: "#e0f7fa", border: "#bcebf0", icon: "trending-up-outline" },
+  "Settlement Summary": { ink: "#0c684a", tint: "#e4f8ee", border: "#c3ecda", icon: "wallet-outline" },
+};
 
 function Block({ title, rows }) {
-  return <View style={styles.block}>
-    <Text style={styles.heading}>{title}</Text>
+  const { ink, tint, border, icon } = blockTones[title];
+  const gradient = `linear-gradient(145deg, #ffffff, ${tint} 88%)`;
+  return <View style={[styles.block, { backgroundColor: tint, borderColor: border },
+    Platform.select({ web: { backgroundImage: gradient }, default: { experimental_backgroundImage: gradient } })]}>
+    <View style={styles.blockHeader}>
+      <View style={[styles.blockIcon, { backgroundColor: ink }]}>
+        <Ionicons name={icon} size={17} color={colors.surface} />
+      </View>
+      <Text accessibilityRole="header" style={[styles.heading, styles.blockTitle, { color: ink }]}>{title}</Text>
+    </View>
     {rows.map(([label, value, tone]) => <View key={label} style={styles.row}>
       <Text style={styles.label}>{label}</Text>
       <Text style={[styles.value, tone === "debit" && styles.debit, tone === "credit" && styles.credit]}>{value}</Text>
@@ -19,6 +38,7 @@ function Block({ title, rows }) {
 }
 
 export default function SettlementDetails({ order, item, settlement, sellerShippingMode, onClose }) {
+  const thumbnail = orderItemThumbnail(item);
   const selfShipping = settlement.selfShipping ?? ((item.sellerShippingMode || item.seller?.shippingMode || sellerShippingMode) === "self");
   const cod = [order.payment?.provider, order.payment?.methodCode, order.payment?.method]
     .some(value => /^(cod|cash[ _-]on[ _-]delivery)$/i.test(value || ""));
@@ -46,10 +66,18 @@ export default function SettlementDetails({ order, item, settlement, sellerShipp
   return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <View style={styles.dialog} accessibilityViewIsModal>
+        <View style={styles.dialogHeader}>
+          <View style={styles.dialogTitle}>
+            <Text accessibilityRole="header" style={styles.title}>{sellerCollected ? "Platform charges" : "Order Settlement Details"}</Text>
+            <Text style={styles.heading}>{order.orderNumber || "Order"}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close settlement details" onPress={onClose} style={styles.closeButton}>
+            <Ionicons name="close" size={24} color={colors.primaryDark} />
+          </Pressable>
+        </View>
         <ScrollView contentContainerStyle={styles.body}>
-          <Text accessibilityRole="header" style={styles.title}>{sellerCollected ? "Platform charges" : "Order Settlement Details"}</Text>
-          <Text style={styles.heading}>{order.orderNumber || "Order"}</Text>
-          <DataRow title={item.name || "Product"} subtitle={`Qty ${item.quantity ?? "—"} · SKU ${item.sku || "—"}`} icon="cube-outline" />
+          <DataRow title={item.name || "Product"} subtitle={`Qty ${item.quantity ?? "—"} · SKU ${item.sku || "—"}`}
+            image={thumbnail ? publicUrl(thumbnail) : undefined} icon="cube-outline" />
           {sellerCollected ? <>
             <Text style={styles.label}>The seller collected the COD payment. No order amount is payable by the platform.</Text>
             <Block title="Platform charges" rows={[
@@ -93,11 +121,17 @@ export default function SettlementDetails({ order, item, settlement, sellerShipp
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "center", padding: 14, backgroundColor: "#0008" },
-  dialog: { ...portalPanel, width: "100%", maxWidth: 600, maxHeight: "93%", alignSelf: "center" },
+  dialog: { ...portalPanel, width: "100%", maxWidth: 600, maxHeight: "93%", alignSelf: "center", overflow: "hidden" },
+  dialogHeader: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 15, borderBottomWidth: 1, borderBottomColor: colors.line },
+  dialogTitle: { flex: 1, minWidth: 0, gap: 4 },
+  closeButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.primarySoft },
   body: { padding: 15, gap: 12 },
   title: { color: colors.ink, fontSize: 22, fontWeight: "900" },
   heading: { color: colors.ink, fontSize: 15, fontWeight: "800" },
   block: { ...portalPanel, padding: 12, gap: 10 },
+  blockHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  blockIcon: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  blockTitle: { flexShrink: 1 },
   row: { flexDirection: "row", gap: 12 },
   label: { flexShrink: 1, color: colors.muted, fontSize: 13 },
   value: { marginLeft: "auto", color: colors.ink, fontWeight: "800", textAlign: "right", flexShrink: 0 },

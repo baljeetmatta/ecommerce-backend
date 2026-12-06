@@ -28,16 +28,18 @@ export default function ReportsScreen({ role, orders = [], performance = false, 
   return <View style={{ gap: 13 }}><Text style={{ fontSize: 22, fontWeight: "800" }}>{performance ? "My performance" : role === "seller" ? "Sales Summary Report" : "Reports"}</Text><Notice message={error} error />
     {role === "seller" && <>
       <Text style={styles.muted}>Live sales, order, inventory, product and customer performance.</Text>
-      {[
-        ["Total Orders", dashboard.ordersCount || 0, "receipt-outline", "orders", "#1467e7", "#eef2ff", {tab: "all"}],
-        ["Total Sales", formatMoney(dashboard.sales), "trending-up-outline", "orders", "#159653", "#e7f8eb", {tab: "all"}],
-        ["Total Earnings", formatMoney(dashboard.totalEarnings), "cash-outline", "wallet", "#e89616", "#fff1e4"],
-        ["Wallet Balance", formatMoney(dashboard.walletBalance), "wallet-outline", "wallet", "#6d28d9", "#eee9ff"],
-        ["Low Stock", lowStock.length, "cube-outline", "products", "#d6404d", "#ffeaf2", {filter: "low-stock"}],
-        ["Store Rating", `${Number(dashboard.averageRating || 0).toFixed(1)} ★`, "star-outline", "reviews", "#c88b08", "#fff5d7"],
-      ].map(([label, value, icon, destination, ink, surface, params]) => <Pressable key={label} accessibilityRole="button" onPress={() => onNavigate(destination, params)}>
-        <MetricCard label={label} value={value} icon={icon} tone={{ink, surface}} />
-      </Pressable>)}
+      <View style={styles.metricGrid}>
+        {[
+          ["Total Orders", dashboard.ordersCount || 0, "receipt-outline", "orders", "#1467e7", "#eef2ff", {tab: "all"}],
+          ["Total Sales", formatMoney(dashboard.sales), "trending-up-outline", "orders", "#159653", "#e7f8eb", {tab: "all"}],
+          ["Total Earnings", formatMoney(dashboard.totalEarnings), "cash-outline", "wallet", "#e89616", "#fff1e4"],
+          ["Wallet Balance", formatMoney(dashboard.walletBalance), "wallet-outline", "wallet", "#6d28d9", "#eee9ff"],
+          ["Low Stock", lowStock.length, "cube-outline", "products", "#d6404d", "#ffeaf2", {filter: "low-stock"}],
+          ["Store Rating", `${Number(dashboard.averageRating || 0).toFixed(1)} ★`, "star-outline", "reviews", "#c88b08", "#fff5d7"],
+        ].map(([label, value, icon, destination, ink, surface, params]) => <Pressable key={label} style={styles.metricCell} accessibilityRole="button" onPress={() => onNavigate(destination, params)}>
+          <MetricCard label={label} value={value} icon={icon} tone={{ink, surface}} style={styles.metricCard} />
+        </Pressable>)}
+      </View>
       <View style={styles.panel}>
         <Text accessibilityRole="header" style={styles.heading}>Sales Overview</Text>
         <SelectChips label="Sales period" tabs value={period} options={[[7, "This Week"], [30, "This Month"]]} onChange={setPeriod} />
@@ -105,6 +107,9 @@ function ReportBar({ label, value, fraction }) {
 }
 
 const styles = StyleSheet.create({
+  metricGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
+  metricCell: { width: "48%" },
+  metricCard: { width: "100%", flex: 1 },
   panel: {...portalPanel, padding: 14, gap: 10},
   heading: {color: colors.ink, fontSize: 18, fontWeight: "800"},
   muted: {color: colors.muted, fontSize: 12},

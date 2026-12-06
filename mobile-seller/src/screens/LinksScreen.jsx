@@ -3,10 +3,8 @@ import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import ShareLinkCard, { LinkHero } from "@/components/ShareLinkCard";
 import { Button, DataRow, EmptyState, Field } from "@/components/Ui";
-import { formatMoney, linkUrl, publicUrl } from "@/lib/api";
+import { formatMoney, linkUrl, publicUrl, shareProductImage } from "@/lib/api";
 import { colors, portalPanel } from "@/theme";
-
-export const shareProductImage = product => product?.imageVariants?.storefront || product?.mainImage;
 
 export function SellingLinkCard({ link, product = link.product }) {
   const title = product?.name || "Shared product";
@@ -49,7 +47,12 @@ function SellerLinks({ user, products, onNavigate }) {
         ) : (
           <>
             {!!published.length && <Field label="Find a published product" icon="search-outline" value={query} onChangeText={setQuery} />}
-            {matches.map(entry => <DataRow key={entry._id} title={entry.name} subtitle={entry.sku} right={formatMoney(entry.offerPrice ?? entry.price)} onPress={() => setSelected(entry._id)} />)}
+            {matches.map(entry => {
+              const image = shareProductImage(entry);
+              return <DataRow key={entry._id} title={entry.name} subtitle={entry.sku}
+                image={image && (/^data:/i.test(image) ? image : publicUrl(image))}
+                right={formatMoney(entry.offerPrice ?? entry.price)} onPress={() => setSelected(entry._id)} />;
+            })}
             {!matches.length && <EmptyState title={published.length ? "No matching products" : "No published products yet"} detail={published.length ? "Try another product name or SKU." : "Published and enabled products will appear here."} />}
           </>
         )}

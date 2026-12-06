@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
+import ProductProfitCalculator from "@/components/ProductProfitCalculator";
 import ProductVariants, { valuesForOption } from "@/components/ProductVariants";
-import { useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Keyboard, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { Button, DataRow, Field, Notice, SelectChips } from "@/components/Ui";
 import { api, formatMoney } from "@/lib/api";
@@ -17,16 +18,26 @@ const validDate = value => {
 };
 
 const flags = [["prepaidAvailable", "Prepaid"], ["codAvailable", "Cash on delivery"], ["isStockManageable", "Manage stock"]];
-const tabs = ["Basic Details", "Product Data", "Product Variations", "Stock Details", "Related Products", "Product Images", "Profit Calculator"];
+const tabs = ["Basic Details", "Product Data", "Product Variations", "Stock Details", "Related Products", "Product Images"];
 
-export default function ProductEditorScreen({ product, products = [], options, user, busy, withAction, onDone, scrollToTop }) {
+export default function ProductEditorScreen({ product, products = [], options, user, busy, withAction, onDone, scrollToTop, setCalculatorLauncher }) {
   const source = { ...product, ...(product?.pendingChanges || {}) };
   if (source.offerPrice == null && source.price != null) source.offerPrice = source.price;
   const [form, setForm] = useState(() => ({ ...initial, ...source, category: source.category?._id || source.category || "", taxCategory: source.taxCategory?._id || source.taxCategory || "" }));
   const [tab, setTab] = useState(tabs[0]);
   const selectTab = next => { setTab(next); scrollToTop?.(); };
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  useEffect(() => {
+    if (!setCalculatorLauncher) return;
+    setCalculatorLauncher(() => () => {
+      Keyboard.dismiss();
+      setCalculatorOpen(true);
+    });
+    return () => setCalculatorLauncher(null);
+  }, [setCalculatorLauncher]);
   const [error, setError] = useState("");
   const [relatedSearch, setRelatedSearch] = useState("");
+  const [categorySearch, setCategorySearch] = useState("");
   const [mediaError, setMediaError] = useState("");
   const shippingMode = options.shippingMode || user?.shippingMode || "shiprocket";
   const gstEnabled = options.isGstRegistered !== false;
@@ -59,6 +70,13 @@ export default function ProductEditorScreen({ product, products = [], options, u
   const selectedCategory = categories.find(category => String(category._id) === String(form.category));
   const parentId = categoryParent(selectedCategory) || String(form.category || "");
   const subcategories = categories.filter(category => categoryParent(category) && categoryParent(category) === parentId);
+  const categoryQuery = categorySearch.trim().toLowerCase();
+  const categoryMatches = categoryQuery
+    ? categories.filter(category => category.name?.toLowerCase().includes(categoryQuery)).map(category => {
+      const parent = categories.find(entry => String(entry._id) === categoryParent(category));
+      return [String(category._id), parent ? `${parent.name} › ${category.name}` : category.name];
+    })
+    : [];
   const dimensionScale = form.dimensionUnit === "in" ? 2.54 : 1;
   const volumetricWeight = Number(form.length) * Number(form.breadth) * Number(form.height) * dimensionScale ** 3 / 5000;
   const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
@@ -188,8 +206,19 @@ export default function ProductEditorScreen({ product, products = [], options, u
         {fields([["price", "Selling price (₹)"]], true)}
         {profit.requiredSellingPrice > 0 && <Text style={styles.muted}>Calculator suggestion {formatMoney(profit.requiredSellingPrice)}</Text>}
         <Field label="Offer price (₹)" placeholder="Defaults to selling price" value={String(form.offerPrice ?? "")} keyboardType="decimal-pad" onChangeText={value => update("offerPrice", value)} />
-        <SelectChips label="Category" value={parentId} options={categories.filter(category => !categoryParent(category)).map(category => [String(category._id), category.name])} onChange={value => update("category", value)} />
-        {!!subcategories.length && <SelectChips label="Subcategory" value={String(form.category)} options={[[parentId, "No subcategory"], ...subcategories.map(category => [String(category._id), category.name])]} onChange={value => update("category", value)} /> }
+        <Field label="Search categories" accessibilityLabel="Search categories" placeholder="Search by category name"
+          icon="search-outline" value={categorySearch} onChangeText={setCategorySearch} autoCorrect={false} />
+        {categoryQuery ? (
+          categoryMatches.length ? <SelectChips label="Matching categories" wrap value={String(form.category)} options={categoryMatches}
+            onChange={value => {
+              update("category", value);
+              setCategorySearch("");
+              Keyboard.dismiss();
+            }} /> : <Text style={styles.muted} accessibilityLiveRegion="polite">No matching categories.</Text>
+        ) : <>
+          <SelectChips label="Category" value={parentId} options={categories.filter(category => !categoryParent(category)).map(category => [String(category._id), category.name])} onChange={value => update("category", value)} />
+          {!!subcategories.length && <SelectChips label="Subcategory" value={String(form.category)} options={[[parentId, "No subcategory"], ...subcategories.map(category => [String(category._id), category.name])]} onChange={value => update("category", value)} />}
+        </>}
         {fields([["hsnCode", "HSN code"], ["manufacturerBrand", "Manufacturer / Brand"]])}
         {gstEnabled && <>
           <SelectChips label="GST slab" value={form.taxCategory} options={taxCategories.map(tax => [tax._id, `${tax.name} (${tax.rate}%)`])} onChange={value => update("taxCategory", value)} />
@@ -281,22 +310,9 @@ export default function ProductEditorScreen({ product, products = [], options, u
         <Button title={form.videoUrl ? "Replace reel video" : "Upload reel video"} icon="videocam-outline" outline onPress={() => upload("videoUrl")} loading={busy} />
         {!!form.videoUrl && <Button title="Remove video" outline onPress={() => update("videoUrl", "")} />}
       </View>}
-      {tab === "Profit Calculator" && <View style={styles.sectionBody}>
-        {[
-          ["productCost", "Product cost"], ["shippingCharges", "Forward shipping / invoice"],
-          ["packaging", "Packaging"], ["returnRto", "Return / RTO reserve"], ["cod", "COD expense"],
-          ["marketing", "Marketing"], ["otherCharges", "Other expenses"], ["targetProfit", "Target profit"],
-        ].map(([key, label]) => <Field key={key} label={`${label} (₹)`} keyboardType="decimal-pad" value={String(costs[key] ?? "")} onChangeText={value => updateCost(key, value)} />)}
-        <SelectChips label="Shiprocket invoice GST" value={costs.shippingAmountIncludesGst !== false} options={[[true, "Invoice amount includes GST"], [false, "GST is extra on invoice"]]} onChange={value => updateCost("shippingAmountIncludesGst", value)} />
-        <DataRow title="Platform fee" right={`${platformRate}%`} />
-        <DataRow title="Payment gateway fee" right={`${gatewayRate}%`} />
-        {gstEnabled && <DataRow title="Product GST" right={`${gstRate}%`} />}
-        <DataRow title="Total costs and deductions" right={formatMoney(profit.totalDeductions)} />
-        <DataRow title="Exact calculated price" right={formatMoney(profit.exactSellingPrice)} />
-        <DataRow title="Suggested selling price" right={formatMoney(profit.requiredSellingPrice)} />
-        <DataRow title="Net settlement" right={formatMoney(profit.sellerSettlement)} />
-        <DataRow title="Net profit" right={formatMoney(profit.netProfit)} />
-      </View>}
+      {calculatorOpen && <ProductProfitCalculator costs={costs} updateCost={updateCost} profit={profit}
+        platformRate={platformRate} gatewayRate={gatewayRate} gstRate={gstRate} gstEnabled={gstEnabled}
+        onClose={() => setCalculatorOpen(false)} />}
       <Notice message={error} error />
       {tab !== tabs.at(-1) && <Button title="Next section" outline icon="arrow-forward-outline" onPress={() => selectTab(tabs[tabs.indexOf(tab) + 1])} />}
       <Button title="Submit for approval" icon="save-outline" onPress={save} loading={busy} />

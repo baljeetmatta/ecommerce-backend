@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Image, Linking, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/Typography";
 import { Button, DataRow, EmptyState, Field, Notice, SelectMenu } from "@/components/Ui";
-import { formatMoney, publicUrl } from "@/lib/api";
+import { formatMoney, publicUrl, shareProductImage } from "@/lib/api";
 import { colors, portalPanel } from "@/theme";
 import ProductEditorScreen from "@/screens/ProductEditorScreen";
 
@@ -149,7 +149,7 @@ function SellerProductDetails({ product, categories, busy, onBack, onEdit }) {
   </View>;
 }
 
-export default function ProductsScreen({ role, products = [], links = [], options = {}, user, withAction, onToggle, busy, onNavigate, onDetailChange, scrollToTop, initialMode = "list", initialFilter = "all" }) {
+export default function ProductsScreen({ role, products = [], links = [], options = {}, user, withAction, onToggle, busy, onNavigate, onDetailChange, scrollToTop, setCalculatorLauncher, initialMode = "list", initialFilter = "all" }) {
   const { width, fontScale } = useWindowDimensions();
   const availableWidth = width / Math.max(fontScale, 1);
   const wide = availableWidth >= 800;
@@ -171,14 +171,14 @@ export default function ProductsScreen({ role, products = [], links = [], option
   }, [initialMode]);
 
   if (role === "seller" && (mode === "create" || (mode === "edit" && product))) {
-    return <ProductEditorScreen product={product} products={products} options={options} user={user} busy={busy} withAction={withAction} scrollToTop={scrollToTop} onDone={() => open("list")} />;
+    return <ProductEditorScreen product={product} products={products} options={options} user={user} busy={busy} withAction={withAction} scrollToTop={scrollToTop} setCalculatorLauncher={setCalculatorLauncher} onDone={() => open("list")} />;
   }
   if (role === "seller" && mode === "detail" && product) {
     return <SellerProductDetails product={product} categories={categories} busy={busy} onBack={() => open("list")} onEdit={() => open("edit", product._id)} />;
   }
 
   const search = query.trim().toLowerCase();
-  const rows = products.filter(entry => (role === "seller" || links.some(link => String(link.product?._id || link.product) === String(entry._id))) &&
+  const rows = products.filter(entry =>
     `${entry.name} ${entry.sku || ""}`.toLowerCase().includes(search) && matchesFilter(entry, filter));
   if (role === "seller") return <View style={styles.stack}>
     <View style={styles.panel}>
@@ -197,19 +197,90 @@ export default function ProductsScreen({ role, products = [], links = [], option
     {!rows.length && <View style={styles.panel}><EmptyState title="No products match this search" icon="cube-outline" /></View>}
   </View>;
 
-  return <View style={styles.stack}>
-    <Text accessibilityRole="header" style={styles.title}>My products</Text>
-    <Button title="Browse catalogue & set margin" onPress={() => onNavigate("add")} />
-    <Field label="Search products" value={query} onChangeText={setQuery} />
-    {rows.map(entry => <View key={entry._id} style={styles.stack}>
-      <DataRow title={entry.name} subtitle={`${entry.sku || ""} · ${entry.approvalStatus || "Available"} · Stock ${entry.stock ?? "—"}`} right={formatMoney(entry.resellerPricing?.basePrice ?? entry.offerPrice ?? entry.price)} onPress={() => onNavigate("add", { productId: entry._id })} />
-      {!!entry.approvalNote && <Notice message={entry.approvalNote} warning={String(entry.approvalStatus).startsWith("rejected")} />}
-    </View>)}
-    {!rows.length && <EmptyState title="No matching products" />}
-  </View>;
+  return <ResellerCatalog products={products} links={links} query={query} setQuery={setQuery}
+    availableWidth={availableWidth} onNavigate={onNavigate} />;
+}
+
+const catalogAccent = "#6f4e37";
+
+function ResellerCatalog({ products, links, query, setQuery, availableWidth, onNavigate }) {
+  const byId = new Map(products.map(product => [String(product._id), product]));
+  const catalog = new Map();
+  for (const link of links) {
+    const id = link.product?._id || link.product;
+    if (id && !catalog.has(String(id))) catalog.set(String(id), link);
+  }
+
+  const search = query.trim().toLowerCase();
+  const matches = Array.from(catalog, ([id, link]) => {
+    const available = byId.get(id);
+    return { id, link, available, product: available || link.product };
+  }).filter(({ product }) => `${product?.name || "Product"} ${product?.sku || ""}`.toLowerCase().includes(search));
+  const cardWidth = availableWidth >= 1050 ? "32%" : availableWidth >= 700 ? "49%" : "100%";
+  const addProduct = () => onNavigate("add");
+  return (
+    <View style={styles.stack}>
+      <View style={styles.catalogLead}>
+        <View style={styles.catalogIntro}>
+          <Text accessibilityRole="header" style={styles.title}>My Products</Text>
+          <Text style={styles.muted}>Products you have added to your reseller catalog.</Text>
+        </View>
+        <Button title="Add Product" icon="add-outline" color={catalogAccent} onPress={addProduct} />
+      </View>
+      {catalog.size ? <>
+        <Field label="Search products" placeholder="Product name or SKU" icon="search-outline" value={query} onChangeText={setQuery} />
+        <View style={styles.catalogGrid}>
+          {matches.map(({ id, link, available, product }) => {
+            const name = product?.name || "Product";
+            const photo = shareProductImage(product);
+            const base = product?.resellerPricing?.basePrice ?? (Number(link.customerPrice) - Number(link.margin));
+            return (
+              <View key={id} style={[styles.catalogCard, { width: cardWidth }]}>
+                <ProductImage key={photo} source={photo} style={styles.catalogImage} />
+                <View style={styles.catalogCardBody}>
+                  <Text style={styles.catalogLabel}>IN YOUR CATALOG</Text>
+                  <Text style={styles.catalogTitle}>{name}</Text>
+                  <Text style={styles.muted}>Base price {formatMoney(base)}</Text>
+                  <View style={styles.catalogPrices}>
+                    {[["Your margin", link.margin], ["Customer price", link.customerPrice]].map(([label, value]) => (
+                      <View key={label} style={styles.fact}>
+                        <Text style={styles.small}>{label}</Text>
+                        <Text style={styles.price}>{formatMoney(value)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  <View style={styles.catalogActions}>
+                    <Button title="Product details" outline color={catalogAccent} disabled={!available}
+                      onPress={() => onNavigate("add", { productId: id, linkId: link._id })} />
+                    <Button title="Share" icon="share-social-outline" color={catalogAccent}
+                      onPress={() => onNavigate("add", { productId: id, linkId: link._id, share: true })} />
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+        {!matches.length && <EmptyState title="No matching products" icon="search-outline" />}
+      </> : <View style={styles.catalogEmpty}>
+        <EmptyState title="Your catalog is empty" detail="Select an HRS Basket product, set your margin, and create its share link." icon="bag-handle-outline" />
+        <Button title="Add your first product" icon="add-outline" color={catalogAccent} onPress={addProduct} />
+      </View>}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  catalogLead: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },
+  catalogIntro: { flexGrow: 1, flexShrink: 1, minWidth: 160, gap: 4 },
+  catalogGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 14 },
+  catalogCard: { ...portalPanel, borderRadius: 10, overflow: "hidden" },
+  catalogImage: { width: "100%", height: 190, backgroundColor: "#fafbfc" },
+  catalogCardBody: { padding: 16, gap: 8, flex: 1 },
+  catalogLabel: { color: "#1263aa", fontSize: 10, letterSpacing: 0.6, fontWeight: "900" },
+  catalogTitle: { color: colors.ink, fontSize: 16, fontWeight: "850" },
+  catalogPrices: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6, paddingVertical: 6, flexGrow: 1 },
+  catalogActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  catalogEmpty: { ...portalPanel, alignItems: "center", justifyContent: "center", padding: 20, borderStyle: "dashed" },
   stack: { gap: 13 },
   panel: { ...portalPanel, padding: 16, gap: 12 },
   title: { color: colors.ink, fontSize: 22, fontWeight: "800" },

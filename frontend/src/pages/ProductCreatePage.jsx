@@ -608,26 +608,26 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
                 const { platformRate, gatewayRate, productGstRate, result } = profitCalculation;
                 return <div className="profitSummary finalCalculator">
                   <span>Product Cost <strong>{rupees(result.productCost)}</strong></span>
-                  <span>Shipping Cost <strong>{rupees(result.shippingCost)}</strong></span>
-                  <span>GST on Shipping @18% <strong>{rupees(result.shippingGst)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Shipping Cost <strong>{rupees(result.shippingCost)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>GST on Shipping @18% <strong>{rupees(result.shippingGst)}</strong></span>
                   <span>Packaging <strong>{rupees(result.packaging)}</strong></span>
                   <span>Return / RTO <strong>{rupees(result.returnRto)}</strong></span>
                   <span>COD Expense <strong>{rupees(result.cod)}</strong></span>
                   <span>Other Expenses <strong>{rupees(result.otherExpenses)}</strong></span>
                   <span>Marketing <strong>{rupees(result.marketing)}</strong></span>
-                  <span>Product GST @{productGstRate}% <strong>{rupees(result.productGst)}</strong></span>
-                  <span>Platform Commission {platformRate}% <strong>{rupees(result.platformCommission)}</strong></span>
-                  <span>GST on Platform Commission @18% <strong>{rupees(result.platformCommissionGst)}</strong></span>
-                  <span>Payment Gateway {gatewayRate}% <strong>{rupees(result.paymentGatewayFee)}</strong></span>
-                  {result.paymentGatewayGst > 0 && <span>GST on Payment Gateway @18% <strong>{rupees(result.paymentGatewayGst)}</strong></span>}
-                  <span>Total Percentage Charges <strong>{(result.totalPercentageRate * 100).toFixed(2)}%</strong></span>
-                  <span>Amount Retained After % Charges <strong>{(result.availablePercentage * 100).toFixed(2)}%</strong></span>
-                  <span>Total Cost/Deductions <strong>{rupees(result.totalDeductions)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Product GST @{productGstRate}% <strong>{rupees(result.productGst)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Platform Commission {platformRate}% <strong>{rupees(result.platformCommission)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>GST on Platform Commission @18% <strong>{rupees(result.platformCommissionGst)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Payment Gateway {gatewayRate}% <strong>{rupees(result.paymentGatewayFee)}</strong></span>
+                  {result.paymentGatewayGst > 0 && <span className="profitCalculated"><b>Auto-calculated</b>GST on Payment Gateway @18% <strong>{rupees(result.paymentGatewayGst)}</strong></span>}
+                  <span className="profitCalculated"><b>Auto-calculated</b>Total Percentage Charges <strong>{(result.totalPercentageRate * 100).toFixed(2)}%</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Amount Retained After % Charges <strong>{(result.availablePercentage * 100).toFixed(2)}%</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Total Cost/Deductions <strong>{rupees(result.totalDeductions)}</strong></span>
                   <span>Target Profit <strong>{rupees(result.desiredProfit)}</strong></span>
-                  <span>Exact Calculated Price <strong>{rupees(result.exactSellingPrice)}</strong></span>
-                  <span className="profitHighlight">Selling Price <strong>{rupees(result.requiredSellingPrice)}</strong></span>
-                  <span className="profitHighlight">Net Settlement <strong>{rupees(result.sellerSettlement)}</strong></span>
-                  <span>Net Profit <strong>{rupees(result.netProfit)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Exact Calculated Price <strong>{rupees(result.exactSellingPrice)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Selling Price <strong>{rupees(result.requiredSellingPrice)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Net Settlement <strong>{rupees(result.sellerSettlement)}</strong></span>
+                  <span className="profitCalculated"><b>Auto-calculated</b>Net Profit <strong>{rupees(result.netProfit)}</strong></span>
                   <small>Formula: (total direct expenses + target profit) ÷ remaining percentage after product GST, commission + GST, and gateway fee + GST. The final suggestion is rounded up to the next rupee.</small>
                 </div>;
               })()}

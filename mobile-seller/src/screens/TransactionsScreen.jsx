@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
+import SellerTransactionCard, { Badge, danger, sellerDate, signedAmount, statusTone, success, typeTone } from "@/components/SellerTransactionCard";
 import { Button, DataRow, EmptyState, Field, Notice, SelectMenu } from "@/components/Ui";
 import { api, formatMoney, rowsFrom } from "@/lib/api";
 import { colors, portalPanel } from "@/theme";
@@ -12,20 +13,6 @@ const periods = [["all", "All dates"], ["today", "Today"], ["yesterday", "Yester
 const statuses = ["All", "Pending", "Processing", "Completed", "Success", "Failed", "Rejected", "Cancelled"];
 const types = ["All", "Credit", "Debit"];
 const choices = values => values.map(value => [value, value]);
-const success = { color: "#147745", backgroundColor: "#e8f8ed" };
-const danger = { color: "#a12c38", backgroundColor: "#fff0f1" };
-const pending = { color: colors.pending, backgroundColor: colors.pendingSoft };
-const neutral = { color: "#4b5563", backgroundColor: "#eef0f3" };
-const typeTone = type => type === "Credit" ? success : type === "Debit" ? danger : neutral;
-const statusTone = status => {
-  const key = String(status).toLowerCase();
-  if (["completed", "success", "paid"].includes(key)) return success;
-  if (["pending", "processing", "approved"].includes(key)) return pending;
-  if (["failed", "rejected", "cancelled", "canceled"].includes(key)) return danger;
-  return neutral;
-};
-const signedAmount = (type, amount) =>
-  `${type === "Debit" ? "−" : type === "Credit" ? "+" : ""}${formatMoney(Math.abs(Number(amount) || 0))}`;
 const makeQuery = (filters, page, limit) => ({
   ...filters,
   from: filters.period === "custom" ? filters.from : "",
@@ -34,14 +21,6 @@ const makeQuery = (filters, page, limit) => ({
   limit,
 });
 const dateLabel = value => value ? new Date(value).toLocaleDateString("en-IN") : "";
-const sellerDate = value => value ? new Date(value).toLocaleString("en-IN", {
-  timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short",
-}) : "—";
-
-function Badge({ value, tone }) {
-  return value ? <Text style={[styles.badge, tone]}>{value}</Text> : null;
-}
-
 function DetailRows({ rows }) {
   return rows.map(([label, value]) => <View key={label} style={styles.detailRow}>
     <Text style={[styles.muted, styles.grow]}>{label}</Text>
@@ -202,19 +181,7 @@ function SellerTransactions({ transactions, onNavigate }) {
     <Notice message={exportMessage} />
     {loading && <Text style={styles.muted} accessibilityLiveRegion="polite">Loading transactions…</Text>}
     {!loading && !!rows.length && <View style={styles.results}>
-      {rows.map(entry => <Pressable key={entry._id} accessibilityRole="button" onPress={() => setSelected(entry)} style={styles.transaction}>
-        <View style={styles.grow}>
-          <View style={styles.date}>
-            <Ionicons name={entry.type === "Credit" ? "arrow-up" : "arrow-down"} size={15} color={typeTone(entry.type).color} />
-            <Text style={styles.muted}>{sellerDate(entry.date)}</Text>
-          </View>
-          <Text style={styles.strong}>{entry.description || entry.transactionId}</Text>
-        </View>
-        <View style={styles.transactionAmount}>
-          <Text style={[styles.amount, { color: typeTone(entry.type).color }]}>{signedAmount(entry.type, entry.amount)}</Text>
-          <Badge value={entry.status} tone={statusTone(entry.status)} />
-        </View>
-      </Pressable>)}
+      {rows.map(entry => <SellerTransactionCard key={entry._id} entry={entry} onPress={() => setSelected(entry)} />)}
     </View>}
     {!loading && !error && !rows.length && <EmptyState title="No matching transactions" />}
     {!!pagination && <View style={styles.section}>
@@ -251,7 +218,6 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   grow: { flex: 1, minWidth: 0, gap: 4 },
   amount: { fontSize: 16, fontWeight: "800" },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, overflow: "hidden", borderRadius: 7, fontSize: 11, fontWeight: "800", alignSelf: "flex-start" },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   back: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, minHeight: 44 },
   link: { color: colors.primaryDark, fontWeight: "800" },
@@ -259,9 +225,6 @@ const styles = StyleSheet.create({
   metric: { width: "48%", flexGrow: 1, gap: 5, padding: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 10 },
   section: { ...portalPanel, gap: 10, padding: 13 },
   results: { gap: 8 },
-  transaction: { ...portalPanel, flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
-  date: { flexDirection: "row", alignItems: "center", gap: 5 },
-  transactionAmount: { alignItems: "flex-end", gap: 5 },
   overlay: { flex: 1, justifyContent: "center", padding: 14, backgroundColor: "#0008" },
   dialog: { width: "100%", maxWidth: 540, maxHeight: "90%", alignSelf: "center", borderRadius: 14, backgroundColor: colors.surface },
   dialogBody: { padding: 14, gap: 12 },

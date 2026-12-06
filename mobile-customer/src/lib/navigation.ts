@@ -9,7 +9,7 @@ export function openStoreLink(value = '#/products') {
  else if (/^\/?page\//.test(path)) router.push({pathname:'/page/[slug]',params:{slug:path.split('/').pop()!}});
  else if (/^\/?blog\//.test(path)) router.push({pathname:'/blog/[slug]',params:{slug:path.split('/').pop()!}});
  else if (/^\/?sellers\//.test(path)) router.push({pathname:'/seller/[id]',params:{id:path.split('/').pop()!}});
- else if (path === '/reels') router.push('/reels');
+ else if (path === '/reels') router.navigate('/(tabs)/reels');
  else if (path === '/contact') router.push('/contact');
  else if (path === '/cart') router.push('/(tabs)/cart');
  else if (path === '/account') router.push('/(tabs)/account');

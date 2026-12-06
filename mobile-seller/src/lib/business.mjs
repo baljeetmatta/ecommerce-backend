@@ -66,6 +66,11 @@ export function productPayload(form) {
   return result;
 }
 
+export const orderItemThumbnail = item => {
+  const product = item.productDetails || item.product;
+  return product?.imageVariants?.storefront || product?.mainImage || product?.media?.find(media => media.type === "image")?.url;
+};
+
 export const orderPaymentMode = order => {
   const payment = order?.payment || {};
   const isCod = [payment.provider, payment.methodCode, payment.method, payment.methodName, order?.paymentMethod]

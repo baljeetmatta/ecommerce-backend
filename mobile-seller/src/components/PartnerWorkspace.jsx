@@ -52,6 +52,7 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
   const scrollToTop = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const onDetailChange = handler => { detailBack.current = handler; };
   const [{screen, params}, setDestination] = useState({screen:"dashboard"});
+  const [calculatorLauncher, setCalculatorLauncher] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [data, setData] = useState(emptyData);
   const [loading, setLoading] = useState(true);
@@ -184,13 +185,15 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
     const common = { role, user, onUserChange, onNavigate: selectScreen, withAction, busy, onRefresh: load, orders: data.orders, onDetailChange, scrollToTop, products: data.products, links: data.links, dashboard: data.dashboard, wallet: data.wallet, withdrawals: data.withdrawals, referrals: data.referrals, transactions: data.transactions };
     const independent = {
       address: AddressScreen, earnings: EarningsScreen, "fund-wallet": FundWalletScreen,
-      links: LinksScreen, add: MarginScreen, marketing: MarketingScreen,
+      links: LinksScreen, marketing: MarketingScreen,
       notifications: NotificationsScreen, offers: OffersScreen, password: PasswordScreen,
       performance: PerformanceScreen, profile: ProfileScreen, referrals: ReferralsScreen,
       reports: ReportsScreen, returns: ReturnsScreen, reviews: ReviewsScreen,
       settings: SettingsScreen, support: SupportScreen, transactions: TransactionsScreen,
       wishlist: WishlistScreen,
     };
+    if (screen === "add") return <MarginScreen key={`add:${params?.productId || ""}:${params?.linkId || ""}:${Boolean(params?.share)}`}
+      {...common} initialProductId={params?.productId} initialLinkId={params?.linkId} shareExisting={params?.share} />;
     const Screen = independent[screen];
     if (Screen) return <Screen key={`${screen}:${params?.productId || ""}`} {...common} initialProductId={params?.productId} />;
     if (screen === "dashboard") return <DashboardScreen {...common} announcements={data.announcements} activity={data.activity} />;
@@ -205,6 +208,7 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
         onToggle={toggleProduct}
         onDetailChange={onDetailChange}
         scrollToTop={scrollToTop}
+        setCalculatorLauncher={setCalculatorLauncher}
         busy={busy}
         onRefresh={load}
         user={user}
@@ -220,6 +224,7 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
         role={role}
         user={user}
         wallet={data.wallet}
+        products={data.products}
         withdrawals={data.withdrawals}
         transactions={data.transactions?.transactions || data.transactions?.items || data.transactions}
         busy={busy}
@@ -245,35 +250,77 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
   if (loading) {
     return <View style={styles.loading}><Ionicons name="basket" size={35} color={theme.primary} /><Text style={styles.loadingText}>Loading your partner workspace…</Text></View>;
   }
+  const showCalculator = seller && screen === "products" && !!calculatorLauncher;
+  const partnerName = seller ? user.companyName || user.name || "Seller" : user.businessName || user.fullName || user.name || "Reseller";
+  const partnerId = seller ? user.sellerNumber : user.resellerId;
+  const accountStatus = seller ? user.approvalStatus === "approved" ? "Verified Seller" : "Unverified Seller" : user.status || "Pending";
+  const activeAccount = seller ? user.approvalStatus === "approved" : /^(active|approved)$/i.test(accountStatus);
+  const avatar = user.profileImage || user.customer?.profileImage;
   return (
     <View style={[styles.page, {backgroundColor: theme.canvas}]}>
-      <View style={[styles.header, {backgroundColor: theme.header}]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={() => setMenuOpen(true)} style={[styles.menuButton, seller ? styles.sellerMenuButton : styles.headerIconInverse]}><Ionicons name="menu" size={23} color={seller ? theme.primary : theme.headerText} /></Pressable>
-        {seller ? <Pressable accessibilityRole="button" accessibilityLabel="Open seller dashboard" onPress={() => selectScreen("dashboard")} style={styles.sellerIdentity}>
+      <View style={[styles.header, styles.sellerHeader]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open menu" onPress={() => setMenuOpen(true)} style={[styles.menuButton, styles.sellerMenuButton]}>
+          <Ionicons name="menu" size={23} color={colors.primary} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={seller ? "Open seller dashboard" : "Open reseller dashboard"} onPress={() => selectScreen("dashboard")} style={styles.sellerIdentity}>
           {data.brand?.logoUrl ? <Image source={{uri: publicUrl(data.brand.logoUrl)}} style={styles.brandLogo} resizeMode="contain" /> :
-            <View style={styles.brandFallback}><Ionicons name="basket-outline" size={24} color={theme.primary} /></View>}
-          <View style={styles.headerTitle}>
-            <Text numberOfLines={1} style={styles.headerTitleText}>{user.companyName || user.name || "Seller"}</Text>
-            {!!user.sellerNumber && <Text numberOfLines={1} style={styles.headerSubtitle}>Seller ID: {user.sellerNumber}</Text>}
+            seller ? <View style={styles.brandFallback}><Ionicons name="basket-outline" size={24} color={theme.primary} /></View> :
+              <Image source={require("../../assets/hrs-basket-logo.png")} style={styles.brandLogo} resizeMode="contain" />}
+          <View style={styles.sellerBadge}>
+            <View style={styles.sellerShield}>
+              <Ionicons name="shield" size={30} color="#6929c4" />
+              <Ionicons name="star" size={11} color="#fff" style={styles.sellerShieldStar} />
+            </View>
+            <View style={styles.sellerHeaderTitle}>
+              <Text numberOfLines={1} style={styles.sellerBrandName}>{partnerName}</Text>
+              {!!partnerId && <Text numberOfLines={1} style={styles.sellerBadgeId}>{partnerId}</Text>}
+              <Text numberOfLines={1} style={[styles.sellerBadgeStatus, !activeAccount && styles.sellerBadgeUnverified]}>
+                ● {seller ? accountStatus : accountStatus[0].toUpperCase() + accountStatus.slice(1)}
+              </Text>
+            </View>
+            {avatar ? <Image source={{uri: publicUrl(avatar)}} style={styles.sellerBadgeAvatar} /> :
+              <View style={styles.sellerBadgeAvatar}><Ionicons name="person-outline" size={15} color="#6929c4" /></View>}
           </View>
-        </Pressable> : <>
-        <View style={styles.headerTitle}><Text style={[styles.headerTitleText, {color: theme.headerText}]} numberOfLines={1}>{titles[role][screen] || screen}</Text><Text style={[styles.headerSubtitle, role === "reseller" && {color: theme.onPrimaryMuted}]}>{role === "seller" ? user.sellerNumber : user.resellerId}</Text></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh workspace" onPress={load} style={[styles.refresh, role === "reseller" && styles.headerIconInverse]}><Ionicons name="refresh-outline" size={20} color={role === "reseller" ? theme.headerText : theme.primary} /></Pressable>
-        </>}
+        </Pressable>
       </View>
-      <ScrollView ref={scroll} key={screen} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={load} />}>
-        <Notice message={message} />
-        <Notice message={error} error />
-        {content}
-        {!seller && <Text style={styles.footer}>HRS Basket · Reseller workspace</Text>}
-      </ScrollView>
+      {!seller && screen === "dashboard" && <View style={styles.resellerHeaderActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => selectScreen("notifications")} style={styles.resellerIconAction}>
+          <Ionicons name="notifications-outline" size={19} color={colors.ink} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Help and support" onPress={() => selectScreen("support")} style={styles.resellerIconAction}>
+          <Ionicons name="help-circle-outline" size={21} color={colors.ink} />
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => selectScreen("add")} style={[styles.resellerTextAction, styles.resellerMarginAction]}>
+          <Ionicons name="calculator-outline" size={16} color={colors.surface} />
+          <Text style={styles.resellerMarginLabel}>Set Margin</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={onLogout} style={[styles.resellerTextAction, styles.resellerLogoutAction]}>
+          <Ionicons name="log-out-outline" size={17} color={colors.danger} />
+          <Text style={styles.resellerLogoutLabel}>Logout</Text>
+        </Pressable>
+      </View>}
+      <View style={styles.viewport}>
+        <ScrollView ref={scroll} key={screen} contentContainerStyle={[styles.body, showCalculator && styles.bodyWithCalculator]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={load} />}>
+          <Notice message={message} />
+          <Notice message={error} error />
+          {content}
+          {!seller && <Text style={styles.footer}>HRS Basket · Reseller workspace</Text>}
+        </ScrollView>
+        {showCalculator && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Open profit calculator" onPress={calculatorLauncher}
+            style={({ pressed }) => [styles.calculatorLauncher, pressed && styles.calculatorPressed]}>
+            <Ionicons name="calculator-outline" size={23} color={colors.surface} />
+            <Text style={styles.calculatorLabel}>Profit Calculator</Text>
+          </Pressable>
+        )}
+      </View>
       <View style={styles.bottomNav}>
         {primaryNavigation.map(([id, label, icon]) => {
           const selected = id === "more"
             ? menuOpen || !primaryNavigation.some(([tab]) => tab === screen)
             : screen === id && !menuOpen;
           const title = role === "reseller" && id === "payouts" ? "Wallet" : label;
-          const tint = seller ? (selected ? "#087d70" : "#737b80") : selected ? theme.primary : colors.navInk;
+          const tint = selected ? "#d8fff0" : "#d7e5e0";
           return (
             <Pressable
               key={id}
@@ -283,11 +330,10 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
               onPress={() => id === "more" ? setMenuOpen(true) : selectScreen(id)}
               style={styles.navItem}
             >
-              <View style={[styles.navIcon, selected && {backgroundColor: seller ? "#e9f7f3" : theme.navSelected}]}>
-                <Ionicons name={icon} size={20} color={seller ? tint : selected ? colors.surface : colors.navIcon} />
+              <View style={[styles.navIcon, selected && styles.navIconSelected]}>
+                <Ionicons name={icon} size={23} color={tint} />
                 {id === "orders" && counts[id] > 0 && <Text style={styles.navBadge}>{counts[id] > 99 ? "99+" : counts[id]}</Text>}
               </View>
-              <Text style={[styles.navLabel, {color: tint}]}>{title}</Text>
             </Pressable>
           );
         })}
@@ -304,19 +350,36 @@ const styles = StyleSheet.create({
   header: { minHeight: 73, paddingTop: 8, paddingHorizontal: 18, backgroundColor: "white", borderBottomWidth: 1, borderBottomColor: colors.line, flexDirection: "row", alignItems: "center", gap: 12 },
   menuButton: { width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 13, backgroundColor: colors.canvas },
   sellerMenuButton: {backgroundColor: colors.surface, borderColor: colors.fieldBorder, borderWidth: 1, borderRadius: 9},
-  sellerIdentity: {flex: 1, flexDirection: "row", alignItems: "center", gap: 10},
-  brandLogo: {width: 46, height: 46},
+  sellerHeader: {backgroundColor: "#fff", paddingHorizontal: 12, paddingTop: 0, gap: 8},
+  sellerIdentity: {flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8},
+  brandLogo: {width: 104, height: 48, flexShrink: 1},
   brandFallback: {width: 46, height: 46, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center"},
-  headerTitle: { flex: 1, gap: 3 },
-  headerTitleText: { color: colors.ink, fontSize: 17, fontWeight: "900", textTransform: "capitalize" },
-  headerSubtitle: { color: colors.muted, fontSize: 10, fontWeight: "800" },
-  refresh: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },
-  headerIconInverse: {backgroundColor: "rgba(255,255,255,0.15)"},
+  sellerBadge: {width: 148, maxWidth: "62%", minHeight: 52, flexDirection: "row", alignItems: "center", gap: 4, padding: 5, borderWidth: 1.5, borderColor: "#6929c4", borderRadius: 9},
+  sellerShield: {width: 26, alignItems: "center", justifyContent: "center"},
+  sellerShieldStar: {position: "absolute"},
+  sellerHeaderTitle: {flex: 1, minWidth: 0, gap: 1},
+  sellerBrandName: {color: "#51249a", fontSize: 11, fontWeight: "900"},
+  sellerBadgeId: {color: "#51249a", fontSize: 9, fontWeight: "800"},
+  sellerBadgeStatus: {color: "#087b46", fontSize: 8, fontWeight: "800"},
+  sellerBadgeUnverified: {color: "#895716"},
+  sellerBadgeAvatar: {width: 25, height: 25, borderRadius: 13, backgroundColor: "#eee4ff", alignItems: "center", justifyContent: "center"},
+  resellerHeaderActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 6, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
+  resellerIconAction: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  resellerTextAction: { flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 44, paddingHorizontal: 10, gap: 5, borderRadius: 9 },
+  resellerMarginAction: { backgroundColor: "#6929c4" },
+  resellerMarginLabel: { color: colors.surface, fontWeight: "800", fontSize: 12 },
+  resellerLogoutAction: { backgroundColor: colors.dangerSoft },
+  resellerLogoutLabel: { color: colors.danger, fontWeight: "800", fontSize: 12 },
+  viewport: { flex: 1, minHeight: 0 },
+  bodyWithCalculator: { paddingBottom: 84 },
+  calculatorLauncher: { position: "absolute", right: 16, bottom: 12, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, maxWidth: "90%", borderRadius: 26, backgroundColor: "#087443", elevation: 6, boxShadow: "0 4px 14px #08744355" },
+  calculatorLabel: { color: colors.surface, fontSize: 14, fontWeight: "800", flexShrink: 1 },
+  calculatorPressed: { opacity: 0.82 },
   body: {width: "100%", maxWidth: 1100, alignSelf: "center", padding: 16, paddingBottom: 24, gap: 13},
-  bottomNav: {flexDirection: "row", paddingHorizontal: 6, paddingVertical: 4, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line},
-  navItem: {flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", gap: 3},
-  navIcon: {width: 40, height: 27, borderRadius: 10, alignItems: "center", justifyContent: "center"},
+  bottomNav: {flexDirection: "row", alignSelf: "center", width: "94%", maxWidth: 480, marginTop: 4, marginBottom: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 28, backgroundColor: "#112b26", elevation: 6, boxShadow: "0 4px 14px #112b2640"},
+  navItem: {flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center"},
+  navIcon: {minWidth: 42, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center"},
+  navIconSelected: {backgroundColor: "#24584d"},
   navBadge: {position: "absolute", top: -4, right: -5, minWidth: 16, textAlign: "center", paddingHorizontal: 3, paddingVertical: 2, backgroundColor: "#087d70", color: "#fff", borderRadius: 10, fontSize: 9, fontWeight: "700"},
-  navLabel: {fontSize: 11, fontWeight: "600"},
   footer: { color: colors.muted, fontSize: 11, textAlign: "center", marginTop: 14 },
 });

@@ -3,19 +3,22 @@ import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { LinkHero } from "@/components/ShareLinkCard";
 import { Button, DataRow, EmptyState, Field, Notice } from "@/components/Ui";
-import { api, formatMoney, publicUrl } from "@/lib/api";
+import { api, formatMoney, publicUrl, shareProductImage } from "@/lib/api";
 import { validateMargin } from "@/lib/business.mjs";
 import { colors, portalPanel, resellerColors } from "@/theme";
-import { SellingLinkCard, shareProductImage } from "./LinksScreen";
+import { SellingLinkCard } from "./LinksScreen";
 
 const defaultMargin = product => String(Math.min(100, Number(product?.resellerPricing?.maximumMargin || 0)));
 
-export default function MarginScreen({ products = [], initialProductId, withAction, busy, onNavigate, scrollToTop }) {
+export default function MarginScreen({ products = [], links = [], initialProductId, initialLinkId, shareExisting, withAction, busy, onNavigate, scrollToTop }) {
   const [selectedId, setSelectedId] = useState(initialProductId);
-  const selected = products.find(product => product._id === selectedId);
-  const [margin, setMargin] = useState(() => defaultMargin(selected));
+  const selected = products.find(product => String(product._id) === String(selectedId));
+  const existingLink = initialLinkId ? links.find(link => link._id === initialLinkId) : null;
+  const [margin, setMargin] = useState(() => String(existingLink?.margin ?? defaultMargin(selected)));
   const [query, setQuery] = useState("");
-  const [created, setCreated] = useState(null);
+  const [created, setCreated] = useState(() => shareExisting && existingLink
+    ? { link: existingLink, product: selected || existingLink.product }
+    : null);
   const [error, setError] = useState("");
   const base = Number(selected?.resellerPricing?.basePrice ?? 0);
   const maximum = Number(selected?.resellerPricing?.maximumMargin ?? 0);

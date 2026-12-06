@@ -546,7 +546,7 @@ export const updateSellerItemReturn = asyncHandler(async (req, res) => {
   res.json(order);
 });
 
-export const sellerWallet = asyncHandler(async (req, res) => res.json({ repayments: req.seller.walletRepayments || [], walletDebtLimit: await sellerDebtLimit(), walletBalance: req.seller.walletBalance, commissionRate: req.seller.commissionRate, bankDetails: req.seller.bankDetails, payouts: await SellerPayout.find({ seller: req.seller._id }).populate("order", "orderNumber").populate("product", "name sku").sort({ createdAt: -1 }), adjustments: await SellerWalletAdjustment.find({ seller: req.seller._id }).populate("order", "orderNumber").populate("product", "name sku").sort({ createdAt: -1 }) }));
+export const sellerWallet = asyncHandler(async (req, res) => res.json({ repayments: req.seller.walletRepayments || [], walletDebtLimit: await sellerDebtLimit(), walletBalance: req.seller.walletBalance, commissionRate: req.seller.commissionRate, bankDetails: req.seller.bankDetails, payouts: await SellerPayout.find({ seller: req.seller._id }).populate("order", "orderNumber").populate("product", "name sku mainImage imageVariants").sort({ createdAt: -1 }), adjustments: await SellerWalletAdjustment.find({ seller: req.seller._id }).populate("order", "orderNumber").populate("product", "name sku").sort({ createdAt: -1 }) }));
 
 const transactionDateRange = (period, from, to) => {
   const now = new Date();

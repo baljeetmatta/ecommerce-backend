@@ -216,4 +216,6 @@ export const rowsFrom = (value) =>
 
 export const STOREFRONT_URL = String(process.env.EXPO_PUBLIC_STOREFRONT_URL || "https://hrsbasket.com").replace(/\/+$/, "");
 export const publicUrl = (path) => /^https?:\/\//i.test(path || "") ? path : `${STOREFRONT_URL}/${String(path || "").replace(/^\//, "")}`;
+export const shareProductImage = product => product?.imageVariants?.storefront || product?.mainImage ||
+  product?.media?.find(item => item.type === "image" && item.url)?.url;
 export const linkUrl = (link) => publicUrl(link.url || `/#/resell/${encodeURIComponent(link.code)}`);

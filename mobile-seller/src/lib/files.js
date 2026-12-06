@@ -1,9 +1,12 @@
 import { Platform } from "react-native";
+import { requireOptionalNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
 import { EncodingType, StorageAccessFramework } from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { api, rowsFrom } from "./api.js";
 import { csv } from "./business.mjs";
+
+const sellerDownloads = Platform.OS === "android" ? requireOptionalNativeModule("SellerDownloads") : null;
 
 export async function saveFile(name, data, { base64 = false, mimeType = "text/csv" } = {}) {
   const filename = name.replace(/[^a-zA-Z0-9_.-]/g, "_");
@@ -42,6 +45,10 @@ export async function downloadPdf(result) {
 async function downloadFile(name, data, { base64 = false, mimeType, label }) {
   const filename = name.replace(/[^a-zA-Z0-9_.-]/g, "_");
   if (Platform.OS === "android") {
+    if (sellerDownloads && Number(Platform.Version) >= 29) {
+      await sellerDownloads.save(filename, data, mimeType, base64);
+      return `${label} saved to Downloads.`;
+    }
     const destination = await StorageAccessFramework.requestDirectoryPermissionsAsync();
     if (!destination.granted) return null;
     const uri = await StorageAccessFramework.createFileAsync(destination.directoryUri, filename.replace(/\.[^.]+$/, ""), mimeType);
@@ -65,7 +72,15 @@ async function downloadFile(name, data, { base64 = false, mimeType, label }) {
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
+export function downloadPackingSlip(order, seller) {
+  return saveOrderDocument(order, seller, "packing-slip", downloadFile);
+}
+
 export function shareOrderDocument(order, seller, kind) {
+  return saveOrderDocument(order, seller, kind, saveFile);
+}
+
+function saveOrderDocument(order, seller, kind, save) {
   const invoice = kind === "invoice";
   const title = invoice ? "Invoice" : "Packing slip";
   const address = order.address || {};
@@ -84,5 +99,5 @@ ${invoice && order.invoiceStore?.sellerGstNumber ? `<br>GSTIN ${escapeHtml(order
 <p><strong>Ship to</strong><br>${escapeHtml(buyer)}</p>
 <table><thead><tr><th>Product</th><th>SKU</th><th>Qty</th>${invoice ? "<th>Unit price</th><th>GST</th><th>Amount</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
 ${invoice ? `<p><strong>Seller items total ${money(items.reduce((sum, item) => sum + lineTotal(item), 0))}</strong></p>` : ""}</body></html>`;
-  return saveFile(`${kind}-${order.orderNumber}.html`, html, { mimeType: "text/html" });
+  return save(`${kind}-${order.orderNumber}.html`, html, { mimeType: "text/html", label: title });
 }

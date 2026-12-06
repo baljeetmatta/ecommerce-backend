@@ -7,6 +7,16 @@ import { Button, DataRow, Field, Notice, SelectChips } from "@/components/Ui";
 import { colors, portalPanel } from "@/theme";
 
 const sectionTitle = { color: colors.ink, fontSize: 18, fontWeight: "800" };
+const approvalBadge = {
+  alignSelf: "flex-start",
+  backgroundColor: colors.successSoft,
+  color: colors.success,
+  borderRadius: 20,
+  paddingHorizontal: 9,
+  paddingVertical: 4,
+  fontSize: 12,
+  fontWeight: "800",
+};
 const businessFields = [["houseNumber", "House no. / building"], ["roadArea", "Road / area / colony"], ["city", "City"], ["state", "State"], ["pinCode", "PIN code"]];
 const pickupFields = [["pickupAddress", "Pickup address"], ["pickupCity", "Pickup city"], ["pickupState", "Pickup state"], ["pickupPinCode", "Pickup PIN code"]];
 const addressText = values => values.filter(Boolean).join(", ");
@@ -60,7 +70,8 @@ export default function ProfileScreen({ role, user, withAction, onNavigate, busy
     {!!avatar && <Image source={{ uri: publicUrl(avatar) }} accessibilityLabel="Profile image" style={{ width: 80, height: 80, borderRadius: 40 }} />}
     <Notice message={error} error />
     <DataRow title="Account ID" subtitle={user.sellerNumber || user.resellerId} icon="person-outline" />
-    <DataRow title="Approval" subtitle={user.approvalStatus || user.status} icon="shield-checkmark-outline" />
+    <DataRow title="Approval" subtitle={locked ? undefined : user.approvalStatus || user.status}
+      status={locked ? "✓ Approved" : undefined} statusStyle={approvalBadge} icon="shield-checkmark-outline" />
     <Text accessibilityRole="header" style={sectionTitle}>Business information</Text>
     {seller && !locked ? <>
       <Field label="Name" value={form.name} onChangeText={value => update("name", value)} />

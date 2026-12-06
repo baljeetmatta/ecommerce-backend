@@ -12,8 +12,9 @@ import {
 import { Text, TextInput } from "@/components/Typography";
 import { colors, portalPanel, radius, sellerGradient, usePartnerTheme } from "@/theme";
 
-export function Button({ title, onPress, loading = false, outline = false, disabled = false, icon }) {
+export function Button({ title, onPress, loading = false, outline = false, disabled = false, icon, color }) {
   const theme = usePartnerTheme();
+  const foreground = outline ? color ?? theme.primary : "white";
   return (
     <Pressable
       accessibilityRole="button"
@@ -21,16 +22,18 @@ export function Button({ title, onPress, loading = false, outline = false, disab
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        outline ? [styles.buttonOutline, {borderColor: theme.primary}] : [{backgroundColor: theme.button}, sellerGradient(theme.buttonGradient)],
+        outline
+          ? [styles.buttonOutline, { borderColor: foreground }]
+          : [{ backgroundColor: color ?? theme.button }, !color && sellerGradient(theme.buttonGradient)],
         (pressed || disabled) && styles.buttonDim,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={outline ? theme.primary : "white"} />
+        <ActivityIndicator color={foreground} />
       ) : (
         <>
-          {icon && <Ionicons name={icon} size={19} color={outline ? theme.primary : "white"} />}
-          <Text style={[styles.buttonText, outline && {color: theme.primary}]}>{title}</Text>
+          {icon && <Ionicons name={icon} size={19} color={foreground} />}
+          <Text style={[styles.buttonText, { color: foreground }]}>{title}</Text>
         </>
       )}
     </Pressable>
@@ -93,7 +96,7 @@ export function Notice({ message, error = false, warning = false }) {
   return <Text accessibilityRole={issue ? "alert" : "text"} style={[styles.notice, notificationColors(issue)]}>{message}</Text>;
 }
 
-export function SelectMenu({ label, value, options, onChange }) {
+export function SelectMenu({ label, value, options, onChange, optionColors }) {
   const [open, setOpen] = useState(false);
   const selected = options.find(([key]) => key === value)?.[1];
   return <View style={styles.fieldWrap}>
@@ -107,10 +110,14 @@ export function SelectMenu({ label, value, options, onChange }) {
         <View style={styles.selectDialog} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={styles.selectBody}>
             <Text accessibilityRole="header" style={styles.emptyTitle}>{label}</Text>
-            {options.map(([key, title]) => <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: key === value }} style={styles.selectOption} onPress={() => { onChange(key); setOpen(false); }}>
-              <Text style={[styles.rowTitle, styles.selectValue]}>{title}</Text>
-              {key === value && <Ionicons name="checkmark" size={19} color={colors.primary} />}
-            </Pressable>)}
+            {options.map(([key, title]) => {
+              const tone = optionColors?.[key];
+              return <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: key === value }}
+                style={[styles.selectOption, tone && { backgroundColor: tone.backgroundColor }]} onPress={() => { onChange(key); setOpen(false); }}>
+                <Text style={[styles.rowTitle, styles.selectValue, tone && { color: tone.color }]}>{title}</Text>
+                {key === value && <Ionicons name="checkmark" size={19} color={tone?.color || colors.primary} />}
+              </Pressable>;
+            })}
             <Button title="Cancel" outline onPress={() => setOpen(false)} />
           </ScrollView>
         </View>
@@ -125,26 +132,28 @@ function notificationColors(issue) {
     : { color: colors.success, backgroundColor: colors.successSoft };
 }
 
-export function MetricCard({ label, value, icon = "stats-chart-outline", detail, tone }) {
+export function MetricCard({ label, value, icon = "stats-chart-outline", detail, tone, style }) {
   const theme = usePartnerTheme();
   return (
-    <View style={styles.metric}>
+    <View style={[styles.metric, tone?.card, style]}>
       <View style={styles.metricTop}>
         <Text style={styles.metricLabel}>{label}</Text>
         <View style={[styles.metricIcon, {backgroundColor: tone?.surface || theme.primarySoft}]}><Ionicons name={icon} size={19} color={tone?.ink || theme.primary} /></View>
       </View>
-      <Text style={styles.metricValue}>{value}</Text>
+      <Text style={[styles.metricValue, tone?.value]}>{value}</Text>
       {detail ? <Text style={styles.metricDetail}>{detail}</Text> : null}
     </View>
   );
 }
 
-export function DataRow({ title, subtitle, right, rightStyle, status, statusStyle, icon = "cube-outline", image, onPress, notificationIssue }) {
+export function DataRow({ title, subtitle, right, rightStyle, status, statusStyle, icon = "cube-outline", image, onPress, notificationIssue, tone }) {
   const theme = usePartnerTheme();
+  const [failedImage, setFailedImage] = useState(null);
   const notification = notificationIssue === undefined ? undefined : notificationColors(notificationIssue);
+  const rowStyle = [styles.row, tone && { borderLeftWidth: 3, borderLeftColor: tone.color }];
   const content = (
     <>
-      <View style={[styles.rowIcon, {backgroundColor: notification?.backgroundColor || theme.primarySoft}]}>{image ? <Image source={{uri:image}} style={styles.rowImage} /> : <Ionicons name={icon} size={19} color={notification?.color || theme.primary} />}</View>
+      <View style={[styles.rowIcon, {backgroundColor: notification?.backgroundColor || tone?.backgroundColor || theme.primarySoft}]}>{image && image !== failedImage ? <Image source={{uri:image}} style={styles.rowImage} onError={() => setFailedImage(image)} /> : <Ionicons name={icon} size={19} color={notification?.color || tone?.color || theme.primary} />}</View>
       <View style={styles.rowBody}>
         <Text style={[styles.rowTitle, notification && { color: notification.color }]} numberOfLines={2}>{title}</Text>
         {subtitle ? <Text style={[styles.rowSubtitle, notification && { color: notification.color }]} numberOfLines={2}>{subtitle}</Text> : null}
@@ -153,7 +162,7 @@ export function DataRow({ title, subtitle, right, rightStyle, status, statusStyl
       {right ? <Text style={[styles.rowRight, rightStyle]}>{right}</Text> : onPress && <Ionicons name="chevron-forward" size={17} color={colors.muted} />}
     </>
   );
-  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>{content}</Pressable> : <View style={styles.row}>{content}</View>;
+  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={rowStyle}>{content}</Pressable> : <View style={rowStyle}>{content}</View>;
 }
 
 export function EmptyState({ title, detail, icon = "file-tray-outline" }) {

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Image, Modal, ScrollView, StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "@/components/Typography";
 import { Button, DataRow, EmptyState, Field, Notice, SelectChips, SelectMenu } from "@/components/Ui";
-import { earning, filterOrders, groupPendingItems, isPendingItem, orderPaymentMode } from "@/lib/business.mjs";
-import { formatMoney } from "@/lib/api";
+import { earning, filterOrders, groupPendingItems, isPendingItem, orderItemThumbnail, orderPaymentMode } from "@/lib/business.mjs";
+import { formatMoney, publicUrl } from "@/lib/api";
 import { colors, portalPanel } from "@/theme";
 import OrderIdentity from "@/components/OrderIdentity";
 import OrderDetailsScreen from "@/screens/OrderDetailsScreen";
@@ -13,6 +15,12 @@ const fulfillmentTabs = [
   ["grouping", "Pending Item Grouping"],
   ["delivered", "Delivered Orders"],
 ];
+
+const paymentOptionColors = {
+  all: { color: "#5323a6", backgroundColor: "#eee4ff" },
+  COD: { color: "#864100", backgroundColor: "#ffedcc" },
+  Online: { color: "#056649", backgroundColor: "#dcf6ea" },
+};
 
 export default function OrdersScreen({ role, orders = [], returnsOnly = false, user, withAction, busy, onNavigate, onDetailChange, scrollToTop, initialStatus = "All", initialTab = "pending", initialOrderId = null }) {
   const [query, setQuery] = useState("");
@@ -29,12 +37,12 @@ export default function OrdersScreen({ role, orders = [], returnsOnly = false, u
     setDetailTab(nextDetailTab);
     setSelected(id);
     onDetailChange?.(id ? () => selectOrder(null) : null);
-    scrollToTop?.();
+    if (!sellerFulfillment) scrollToTop?.();
   };
   useEffect(() => {
     if (order && initialOrderId) onDetailChange?.(() => selectOrder(null));
   }, [initialOrderId]);
-  if (order) {
+  if (order && !sellerFulfillment) {
     return <OrderDetailsScreen key={order._id} {...{ role, order, user, withAction, busy, returnsOnly, onNavigate }} initialTab={detailTab} onBack={() => selectOrder(null)} />;
   }
 
@@ -61,7 +69,8 @@ export default function OrdersScreen({ role, orders = [], returnsOnly = false, u
       </> : <>
         <View style={{ ...portalPanel, gap: 12, padding: 13 }}>
           <Field label="Search orders, products or customers" value={query} onChangeText={setQuery} />
-          <SelectMenu label="Payment mode" value={paymentMode} options={[["all", "All"], ["COD", "COD"], ["Online", "Online / Prepaid"]]} onChange={setPaymentMode} />
+          <SelectMenu label="Payment mode" value={paymentMode} options={[["all", "All"], ["COD", "COD"], ["Online", "Online / Prepaid"]]}
+            onChange={setPaymentMode} optionColors={role === "seller" ? paymentOptionColors : undefined} />
           <SelectMenu label="Status" value={status} options={[["All", "All statuses"], ...(sellerFulfillment ? [["open", "Pending & processing"]] : []), ...[...new Set([...statuses, status])].filter(value => !["All", "open"].includes(value)).map(value => [value, value])]} onChange={setStatus} />
           {role === "seller" && <>
             <Field label="From (YYYY-MM-DD)" value={from} onChangeText={setFrom} autoCapitalize="none" />
@@ -77,9 +86,14 @@ export default function OrdersScreen({ role, orders = [], returnsOnly = false, u
           if (sellerFulfillment) return <View key={entry._id} style={styles.card}>
             <OrderIdentity order={entry} date={entry.createdAt ? new Date(entry.createdAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : ""} />
             {items.map((item, index) => {
+              const thumbnail = orderItemThumbnail(item);
               const state = item.sellerStatus || entry.status || "Pending";
               const tone = ["Delivered", "Completed"].includes(state) ? styles.complete : ["Cancelled", "Returned", "RTO"].includes(state) ? styles.issue : styles.pending;
               return <View key={item._id || index} style={styles.item}>
+                <View style={styles.thumbnail}>
+                  {thumbnail ? <Image source={{ uri: publicUrl(thumbnail) }} style={styles.thumbnailImage} resizeMode="contain" /> :
+                    <Ionicons name="cube-outline" size={20} color={colors.muted} />}
+                </View>
                 <View style={styles.grow}><Text style={styles.strong}>{item.name}</Text><Text style={styles.muted}>{[item.sku, `Qty ${item.quantity ?? 0}`, item.returnRequest?.status ? `Return ${item.returnRequest.status}` : item.returnWindowClosesAt && `Return window until ${new Date(item.returnWindowClosesAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`].filter(Boolean).join(" · ")}</Text></View>
                 <Text style={[styles.badge, tone]}>{state}</Text>
               </View>;
@@ -95,15 +109,30 @@ export default function OrdersScreen({ role, orders = [], returnsOnly = false, u
         })}
         {!rows.length && <EmptyState title={returnsOnly ? "No matching returns" : "No matching orders"} />}
       </>}
+      {sellerFulfillment && <Modal visible={Boolean(order)} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => selectOrder(null)}>
+        {order && <SafeAreaView style={styles.detailPage}>
+          <ScrollView key={order._id} contentContainerStyle={styles.detailContent} keyboardShouldPersistTaps="handled">
+            <OrderDetailsScreen key={order._id} {...{ role, order, user, withAction, busy, returnsOnly }} initialTab={detailTab}
+              onBack={() => selectOrder(null)} onNavigate={(...args) => {
+                selectOrder(null);
+                onNavigate(...args);
+              }} />
+          </ScrollView>
+        </SafeAreaView>}
+      </Modal>}
     </View>
   );
 }
 
 
 const styles = StyleSheet.create({
+  detailPage: { flex: 1, backgroundColor: colors.canvas },
+  detailContent: { padding: 16 },
   card: { ...portalPanel, padding: 13, gap: 11 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   item: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, borderColor: colors.line, paddingTop: 8 },
+  thumbnail: { width: 44, height: 44, borderRadius: 8, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: colors.canvas },
+  thumbnailImage: { width: "100%", height: "100%" },
   grow: { flex: 1, gap: 4 },
   strong: { color: colors.ink, fontWeight: "800" },
   muted: { color: colors.muted, fontSize: 12 },

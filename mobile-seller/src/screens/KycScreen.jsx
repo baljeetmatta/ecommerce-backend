@@ -134,12 +134,12 @@ export default function KycScreen({ role, user, onUserChange, withAction, busy }
 
 const styles = StyleSheet.create({
   stack: { gap: 13 },
-  header: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  title: { color: colors.ink, fontSize: 21, fontWeight: "900" },
+  header: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 },
+  title: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 21, fontWeight: "900" },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  status: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 12, overflow: "hidden", fontSize: 12, fontWeight: "800" },
+  status: { flexShrink: 0, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 12, overflow: "hidden", fontSize: 12, fontWeight: "800" },
   card: { ...portalPanel, gap: 12, padding: 14 },
-  documentTitle: { flexShrink: 1, color: colors.ink, fontSize: 16, fontWeight: "800" },
+  documentTitle: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 16, fontWeight: "800" },
   upload: { minHeight: 128, alignItems: "center", justifyContent: "center", gap: 6, padding: 12, borderColor: "#b9a7e8", borderWidth: 2, borderStyle: "dashed", borderRadius: 12, backgroundColor: "#faf8ff" },
   submitted: { flexDirection: "row", alignItems: "center", gap: 10, padding: 9, borderRadius: 10, backgroundColor: "#faf8ff" },
   thumbnail: { width: 46, height: 46 },
