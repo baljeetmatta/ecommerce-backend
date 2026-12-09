@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, FlatList, Modal, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
+import { SellerShopLink } from '@/components/SellerShopLink';
 import { ScreenLoading } from '@/components/ScreenLoading';
 import { Video } from '@/components/Video';
 import { Button, EmptyState } from '@/components/Ui';
 import { useShop } from '@/context/ShopContext';
 import { useAuth } from '@/context/AuthContext';
 import { api, mediaUrl } from '@/lib/api';
-import { HOUSE_STOREFRONT_ID, availableStock, money, productPrice, productSeller, productSellerId } from '@/lib/commerce';
+import { HOUSE_STOREFRONT_ID, availableStock, money, productPrice, productSeller } from '@/lib/commerce';
 import { colors } from '@/theme';
 import type { Product } from '@/types';
 
@@ -23,17 +24,19 @@ function Reel({ product, active, height, bottomInset, muted, toggleSound }: { pr
   const [error, setError] = useState('');
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [paused, setPaused] = useState(false);
+  const impressionRecorded = useRef(false);
   const { addToCart } = useShop();
   const [downloadStatus, setDownloadStatus] = useState<'idle'|'downloading'|'saved'>('idle');
   const [downloadError, setDownloadError] = useState('');
   const sourceUrl = product.videoUrl || product.media?.find(media => media.type === 'video')?.url || '';
   const reelUrl = mediaUrl(sourceUrl);
-  const seller = productSeller(product);
-  const sellerId = productSellerId(product) || (!seller ? HOUSE_STOREFRONT_ID : undefined);
-  const sellerName = seller?.companyName || seller?.businessName || seller?.name || (seller ? 'Seller store' : 'HRS Basket');
+  const variant = product.variants?.find(item => item.sku && availableStock(product, item) > 0);
+  const price = productPrice(product, variant);
+  const originalPrice = Number(product.price);
+  const savings = variant?.price === undefined && Number.isFinite(originalPrice) ? Math.max(0, originalPrice - price) : 0;
+  const percentOff = savings > 0 && originalPrice > 0 ? Math.round(savings / originalPrice * 100) : 0;
 
   const buyNow = () => {
-    const variant = product.variants?.find(item => item.sku && availableStock(product, item) > 0);
     if ((product.variants?.length || product.variationOptions?.length) ? !variant : availableStock(product) === 0) {
       Alert.alert('Out of stock', 'This product is currently out of stock.');
       return;
@@ -45,6 +48,14 @@ function Reel({ product, active, height, bottomInset, muted, toggleSound }: { pr
     api.engagement(product._id).then(setEngagement).catch(() => {});
     if (active) api.reelView(product._id).then(setEngagement).catch(() => {});
   }, [product._id, active]);
+
+  useEffect(() => {
+    if (!active || impressionRecorded.current) return;
+    impressionRecorded.current = true;
+    api.recordProductEngagement('impressions', product._id).catch(() => {
+      impressionRecorded.current = false;
+    });
+  }, [active, product._id]);
 
   const run = async (action: () => Promise<any>) => {
     if (!customer) {
@@ -134,7 +145,7 @@ function Reel({ product, active, height, bottomInset, muted, toggleSound }: { pr
           <Ionicons name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={27} color="white" />
           <Text style={s.actionLabel}>{muted ? 'Sound off' : 'Sound on'}</Text>
         </Pressable>
-        <Pressable accessibilityLabel="Share reel" onPress={() => Share.share({ message: `${product.name} · ${money(productPrice(product))}\n${reelUrl}`, url: reelUrl })} style={s.action}>
+        <Pressable accessibilityLabel="Share reel" onPress={() => Share.share({ message: `${product.name} · ${money(price)}\n${reelUrl}`, url: reelUrl })} style={s.action}>
           <Ionicons name="share-social-outline" size={26} color="white" />
           <Text style={s.actionLabel}>Share</Text>
         </Pressable>
@@ -144,20 +155,16 @@ function Reel({ product, active, height, bottomInset, muted, toggleSound }: { pr
         </Pressable>
       </View>
       <View pointerEvents="box-none" style={s.productInfo}>
-        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/product/[id]', params: { id: product._id } })}>
+        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/product/[id]', params: { id: product._id, fromReels: '1' } })}>
           <Text numberOfLines={2} style={s.productName}>{product.name}</Text>
         </Pressable>
-        {sellerId && <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Visit ${sellerName} storefront`}
-          onPress={() => router.push({ pathname: '/seller/[id]', params: { id: sellerId } })}
-          style={s.sellerButton}
-        >
-          <Ionicons name="storefront-outline" size={17} color="white" />
-          <Text numberOfLines={2} style={s.sellerLink}>Sold by {sellerName}</Text>
-          <Ionicons name="chevron-forward" size={16} color="white" />
-        </Pressable>}
-        <Text style={s.productPrice}>{money(productPrice(product))}</Text>
+        <View style={s.priceRow} accessible accessibilityLabel={savings > 0 ? `Offer price ${money(price)}, original price ${money(originalPrice)}, save ${money(savings)}` : `Price ${money(price)}`}>
+          <Text style={s.productPrice}>{money(price)}</Text>
+          {savings > 0 && <>
+            <Text style={s.originalPrice}>{money(originalPrice)}</Text>
+            <Text style={s.offerBadge}>{percentOff > 0 ? `${percentOff}% OFF` : `Save ${money(savings)}`}</Text>
+          </>}
+        </View>
         {!!product.shortDescription && <Text numberOfLines={2} style={s.productDescription}>{product.shortDescription}</Text>}
         <Pressable accessibilityRole="button" onPress={buyNow} style={s.buyButton}>
           <Ionicons name="bag-handle-outline" size={18} color="white" />
@@ -187,6 +194,7 @@ function Reel({ product, active, height, bottomInset, muted, toggleSound }: { pr
 const viewabilityConfig = { itemVisiblePercentThreshold: 60 };
 
 export default function Reels() {
+  const { sellerId, sellerNumber } = useLocalSearchParams<{ sellerId?: string; sellerNumber?: string }>();
   const { store, loading, initialLoading, reload } = useShop();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
@@ -199,7 +207,14 @@ export default function Reels() {
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: { item: Product }[] }) => {
     setActiveId(viewableItems[0]?.item._id ?? null);
   }, []);
-  const reels = store.products.filter(product => product.displayType === 'Reel' && (product.videoUrl || product.media?.some(media => media.type === 'video')));
+  const sellerIdentifiers = [sellerId, sellerNumber].flatMap(id => id ? [id.toLowerCase()] : []);
+  const reels = store.products.filter(product => {
+    if (product.displayType !== 'Reel' || !(product.videoUrl || product.media?.some(media => media.type === 'video'))) return false;
+    if (!sellerId) return true;
+    if (sellerId === HOUSE_STOREFRONT_ID) return !productSeller(product);
+    const seller = productSeller(product);
+    return [seller?._id, seller?.id, seller?.sellerNumber].some(id => id && sellerIdentifiers.includes(id.toLowerCase()));
+  });
   const term = query.trim().toLowerCase();
   const products = term ? reels.filter(product => {
     const category = typeof product.category === 'string' ? store.categories.find(item => item._id === product.category) : product.category;
@@ -235,14 +250,21 @@ export default function Reels() {
       renderItem={({ item }) => <Reel product={item} active={focused && !searchOpen && item._id === activeProduct?._id} height={height} bottomInset={insets.bottom} muted={muted} toggleSound={() => setMuted(value => !value)} />}
       ListEmptyComponent={<View style={[s.empty, { height, paddingTop: insets.top + 80 }]}><EmptyState title={term ? 'No matching reels' : 'No reels found'} message={term ? 'Try another category, seller, product name or SKU.' : 'Product videos uploaded by sellers will appear here.'} /><Button title={term ? 'Clear search' : 'Go to home'} onPress={() => term ? changeQuery('') : router.replace('/(tabs)')} /></View>}
     />}
-    <View style={[s.controls, { top: insets.top + 12 }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Go to home" onPress={() => router.replace('/(tabs)')} style={s.homeButton}>
-        <Ionicons name="home-outline" size={20} color="white" />
-        <Text style={s.homeText}>Home</Text>
+    <View pointerEvents="box-none" style={[s.controls, { top: insets.top + 12, left: insets.left + 16, right: insets.right + 16 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={sellerId ? 'Back to seller shop' : 'Go to home'} onPress={() => {
+        if (sellerId && router.canGoBack()) router.back();
+        else if (sellerId) router.replace({ pathname: '/seller/[id]', params: { id: sellerId } });
+        else router.replace('/(tabs)');
+      }} style={s.homeButton}>
+        <Ionicons name={sellerId ? 'arrow-back' : 'home-outline'} size={20} color="white" />
+        <Text style={s.homeText}>{sellerId ? 'Seller shop' : 'Home'}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close reel search' : 'Search reels'} onPress={() => setSearchOpen(value => !value)} style={s.homeButton}>
-        <Ionicons name={searchOpen ? 'close' : 'search'} size={22} color="white" />
-      </Pressable>
+      <View style={s.rightControls}>
+        <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close reel search' : 'Search reels'} onPress={() => setSearchOpen(value => !value)} style={s.homeButton}>
+          <Ionicons name={searchOpen ? 'close' : 'search'} size={22} color="white" />
+        </Pressable>
+        {activeProduct && <SellerShopLink product={activeProduct} iconOnly />}
+      </View>
     </View>
     {searchOpen && <View style={[s.searchBar, { top: insets.top + 64 }]}>
       <TextInput autoFocus value={query} onChangeText={changeQuery} onSubmitEditing={() => setSearchOpen(false)} accessibilityLabel="Search reels" placeholder="Search category, seller or product" placeholderTextColor="#686868" returnKeyType="search" style={s.searchInput} />
@@ -259,9 +281,10 @@ const s = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'flex-end', paddingHorizontal: 16 },
   productInfo: { marginRight: 50, gap: 5, padding: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.58)' },
   productName: { fontSize: 18, fontWeight: '900', color: 'white' },
-  sellerButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 44, gap: 7, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'rgba(255,255,255,.18)' },
-  sellerLink: { color: 'white', fontSize: 13, fontWeight: '700', flexShrink: 1 },
-  productPrice: { fontSize: 15, fontWeight: '800', color: 'white' },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 9, rowGap: 4 },
+  productPrice: { fontSize: 24, fontWeight: '900', color: '#acffc7' },
+  originalPrice: { fontSize: 14, fontWeight: '700', color: '#f4e8ee', textDecorationLine: 'line-through' },
+  offerBadge: { fontSize: 11, fontWeight: '900', color: '#592b00', backgroundColor: '#ffcf69', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, overflow: 'hidden' },
   productDescription: { color: 'white', fontSize: 12, marginTop: 2 },
   buyButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: '#176b43' },
   buyText: { color: 'white', fontWeight: '800' },
@@ -281,6 +304,7 @@ const s = StyleSheet.create({
   sendButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   error: { color: '#ffb5b5' },
   controls: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  rightControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', borderRadius: 12, backgroundColor: 'white' },
   searchInput: { flex: 1, minHeight: 48, paddingHorizontal: 12, color: '#17211d' },
   clearButton: { justifyContent: 'center', paddingHorizontal: 12 },

@@ -2000,7 +2000,7 @@ export default function SellerPortal({ onBack, settings = {}, announcementConten
   ];
   return (
     <div
-      className={`partnerShell berrySellerWorkspace ${mobileNavOpen ? "sellerMobileNavOpen" : ""}`}
+      className={`partnerShell berrySellerWorkspace ${screen === "dashboard" ? "sellerDashboardScreen" : ""} ${mobileNavOpen ? "sellerMobileNavOpen" : ""}`}
     >
       <MobileBottomNav label="Seller" active={screen} items={[
         { id: "dashboard", label: "Home", icon: "home" },
@@ -2210,7 +2210,8 @@ export default function SellerPortal({ onBack, settings = {}, announcementConten
           <SupportTickets accountType="Seller" orders={data.orders} />
         )}
         {screen === "transactions" && <SellerWalletTransactions />}
-        {["wallet", "payouts"].includes(screen) && (
+        {screen === "payouts" && <SellerPayouts payouts={data.wallet.payouts || []} />}
+        {screen === "wallet" && (
           <SellerWallet
             wallet={data.wallet}
             withdrawals={data.withdrawals}
@@ -2361,36 +2362,29 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
     showToast("Referral link copied to clipboard.");
     window.setTimeout(() => setReferralCopied(false), 4000);
   };
-  const statuses = [
-    "Completed",
-    "Delivered",
-    "Shipped",
-    "Ready to Ship",
-    "Processing",
-    "Pending",
-    "Cancelled",
-    "Returned",
+  const statusTones = [
+    ["Completed", "#31b94f"],
+    ["Delivered", "#31b94f"],
+    ["Shipped", "#54a6df"],
+    ["Ready to Ship", "#54a6df"],
+    ["Processing", "#ff8b25"],
+    ["Pending", "#f23f83"],
+    ["Cancelled", "#8431d9"],
+    ["Returned", "#b86616"],
   ];
   const statusCounts = Object.fromEntries(
-    statuses.map((status) => [
+    statusTones.map(([status]) => [
       status,
-      Number(
-        data.orderStatus?.[status] ||
-          (status === "Ready to Ship"
-            ? data.orderStatus?.["Ready to Dispatch"]
-            : 0) ||
-          0,
-      ),
+      Number(data.orderStatus?.[status] ?? (status === "Ready to Ship" ? data.orderStatus?.["Ready to Dispatch"] : 0)) || 0,
     ]),
   );
-  const totalStatusItems = Math.max(
-    1,
-    Object.values(statusCounts).reduce((sum, value) => sum + value, 0),
-  );
-  const deliveredPercent = Math.round(
-    ((statusCounts.Delivered + statusCounts.Completed) / totalStatusItems) *
-      100,
-  );
+  const totalStatusItems = Object.values(statusCounts).reduce((sum, value) => sum + value, 0);
+  let statusOffset = 0;
+  const statusSegments = statusTones.filter(([status]) => statusCounts[status] > 0).map(([status, color]) => {
+    const start = statusOffset;
+    statusOffset += statusCounts[status];
+    return `${color} ${start / totalStatusItems * 100}% ${statusOffset / totalStatusItems * 100}%`;
+  });
   const activeProducts = products.filter(
     (product) => product.status === "active" && product.sellerEnabled !== false,
   ).length;
@@ -2427,7 +2421,7 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
       BadgeIndianRupee,
       "Total Sales",
       money(data.sales),
-      "green",
+      "emerald",
       "Live gross sales",
       "orders",
     ],
@@ -2435,7 +2429,7 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
       CircleDollarSign,
       "Total Earnings",
       money(data.totalEarnings),
-      "orange",
+      "violet",
       "Net seller earnings",
       "wallet",
     ],
@@ -2443,7 +2437,7 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
       WalletCards,
       "Wallet Balance",
       money(data.walletBalance),
-      "purple",
+      "teal",
       "View details",
       "wallet",
     ],
@@ -2451,21 +2445,21 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
       BadgeIndianRupee,
       "Pending Payout",
       money(data.pendingWithdrawal),
-      "royal",
+      "amber",
       "View payouts",
       "wallet",
     ],
-    [Star, "Store Rating", `${Number(data.averageRating || 0).toFixed(1)} ★`, "gold", `${data.totalRatings || 0} customer ratings`, "reviews"],
+    [Star, "Store Rating", `${Number(data.averageRating || 0).toFixed(1)} ★`, "rose", `${data.totalRatings || 0} customer ratings`, "reviews"],
   ];
   const quickActions = [
-    [ShoppingCart, "Add Product", "products"],
-    [PackageCheck, "View Orders", "orders"],
-    [Truck, "Manage Returns", "returns"],
-    [BadgeIndianRupee, "Withdraw", "wallet"],
-    [WalletCards, "Payouts", "payouts"],
-    [BarChart3, "Reports", "reports"],
-    [Megaphone, "Marketing", "marketing"],
-    [Headphones, "Support", "support"],
+    [ShoppingCart, "Add Product", "products", "violet"],
+    [PackageCheck, "View Orders", "orders", "blue"],
+    [Truck, "Manage Returns", "returns", "rose"],
+    [BadgeIndianRupee, "Withdraw", "wallet", "emerald"],
+    [WalletCards, "Payouts", "payouts", "teal"],
+    [BarChart3, "Reports", "reports", "amber"],
+    [Megaphone, "Marketing", "marketing", "violet"],
+    [Headphones, "Support", "support", "blue"],
   ];
   const kycRows = [
     [
@@ -2595,7 +2589,7 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
         {cards.map(([Icon, label, value, tone, note, target]) => (
           <button
             type="button"
-            className={tone}
+            data-tone={tone}
             key={label}
             onClick={() => onNavigate(target)}
           >
@@ -2657,7 +2651,7 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
         <div className="orderDonutBody">
           <div
             className="orderDonut"
-            style={{ "--delivered": `${deliveredPercent * 3.6}deg` }}
+            style={{ "--order-status-fill": statusSegments.length ? `conic-gradient(${statusSegments.join(", ")})` : undefined }}
           >
             <span>
               <strong>{data.ordersCount || 0}</strong>
@@ -2665,15 +2659,14 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
             </span>
           </div>
           <div className="orderLegend">
-            {statuses.slice(0, 5).map((status) => (
+            {statusTones.map(([status, color]) => (
               <button
                 type="button"
                 key={status}
-                className={status.toLowerCase().replaceAll(" ", "-")}
                 onClick={() => onNavigate(`orders?status=${encodeURIComponent(status)}`)}
                 aria-label={`View ${status.toLowerCase()} orders: ${statusCounts[status]}`}
               >
-                <i />
+                <i style={{ backgroundColor: color }} />
                 <span>{status}</span>
                 <strong>{statusCounts[status]}</strong>
               </button>
@@ -2684,10 +2677,11 @@ function SellerDashboard({ data, account, orderActivity, announcements }) {
       <section className="sellerReferenceQuick dashboardCard">
         <h3>Quick Actions</h3>
         <nav>
-          {quickActions.map(([Icon, label, target]) => (
+          {quickActions.map(([Icon, label, target, tone]) => (
             <button
               type="button"
               key={label}
+              data-tone={tone}
               onClick={() => onNavigate(target)}
             >
               <i>
@@ -3166,7 +3160,7 @@ function SellerProfile({ seller, save }) {
               </div>
               <Truck />
             </div>
-            <SellerPickupVerification seller={seller} draft={form} />
+            <SellerPickupVerification seller={seller} manual />
             <div className="formGrid twoColumn">
               <label className="toggleRow full">
                 <input
@@ -5136,8 +5130,6 @@ function SellerPayouts({ payouts = [] }) {
 }
 
 function SellerWallet({ wallet, withdrawals, requestWithdrawal }) {
-  if (activeSellerPortalScreen === "payouts")
-    return <SellerPayouts payouts={wallet.payouts || []} />;
   const [amount, setAmount] = useState("");
   const [withdrawChallenge, setWithdrawChallenge] = useState("");
   const [withdrawOtp, setWithdrawOtp] = useState("");
@@ -5153,10 +5145,20 @@ function SellerWallet({ wallet, withdrawals, requestWithdrawal }) {
     (sum, item) => sum + Number(item.commissionAmount || 0),
     0,
   );
-  const totalEarnings = payouts.reduce(
-    (sum, item) => sum + Number(item.netAmount || 0),
-    0,
-  );
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const nextMonth = new Date(monthStart);
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const earningsByWeek = [0, 0, 0, 0, 0];
+  for (const payout of payouts) {
+    const date = new Date(payout.createdAt || payout.paidAt || 0);
+    if (date >= monthStart && date < nextMonth) {
+      earningsByWeek[Math.floor((date.getDate() - 1) / 7)] += Number(payout.netAmount) || 0;
+    }
+  }
+  const monthEarnings = earningsByWeek.reduce((sum, value) => sum + value, 0);
+  const peakEarnings = Math.max(1, ...earningsByWeek.map(Math.abs));
   const transactions = [
     ...(wallet.repayments || []).map((payment) => ({ id: payment.reference, date: payment.paidAt, description: "Wallet repayment", type: "Credit", amount: payment.amount, status: "Completed" })),
     ...payouts.map((item) => ({
@@ -5245,25 +5247,25 @@ function SellerWallet({ wallet, withdrawals, requestWithdrawal }) {
         </div>
       </div>
       <div className="sellerWalletStats">
-        <article className="purple">
+        <article className="balance">
           <WalletCards />
           <span>Total Balance</span>
           <strong>{money(wallet.walletBalance)}</strong>
           <small>Available in your wallet</small>
         </article>
-        <article className="green">
+        <article className="withdrawable">
           <BadgeIndianRupee />
           <span>Withdrawable Balance</span>
           <strong>{money(Math.max(0, Number(wallet.walletBalance || 0)))}</strong>
           <small>Available for withdrawal</small>
         </article>
-        <article className="orange">
+        <article className="commission">
           <CircleDollarSign />
           <span>Total Commission</span>
           <strong>{money(totalCommission)}</strong>
           <small>All-time admin commission</small>
         </article>
-        <article className="blue">
+        <article className="pending">
           <Bell />
           <span>Pending Balance</span>
           <strong>{money(pendingBalance)}</strong>
@@ -5279,42 +5281,18 @@ function SellerWallet({ wallet, withdrawals, requestWithdrawal }) {
         </div>
         <div className="sellerEarningsChart">
           <span>This Month Earnings</span>
-          <strong>{money(totalEarnings)}</strong>
+          <strong>{money(monthEarnings)}</strong>
           <small>Completed product deliveries</small>
-          <div className="sellerWalletChartScale">
-            <i>800</i>
-            <i>600</i>
-            <i>400</i>
-            <i>200</i>
-            <i>0</i>
-          </div>
-          <svg
-            viewBox="0 0 520 220"
-            preserveAspectRatio="none"
-            aria-label="Wallet earnings trend"
-          >
-            <defs>
-              <linearGradient id="walletChartFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#7c2ee8" stopOpacity=".3" />
-                <stop offset="1" stopColor="#7c2ee8" stopOpacity=".02" />
-              </linearGradient>
-            </defs>
-            <path
-              className="fill"
-              d="M15 190 C75 150 85 115 145 125 S225 80 285 92 S390 110 505 36 L505 215 L15 215Z"
-            />
-            <path
-              className="line"
-              d="M15 190 C75 150 85 115 145 125 S225 80 285 92 S390 110 505 36"
-            />
-          </svg>
-          <div className="sellerWalletChartLabels">
-            <span>01 May</span>
-            <span>08 May</span>
-            <span>15 May</span>
-            <span>22 May</span>
-            <span>31 May</span>
-          </div>
+          {earningsByWeek.some(Boolean) && (
+            <div className="sellerWalletWeeklyChart" role="img" aria-label={earningsByWeek.map((value, index) => `From day ${index * 7 + 1}, ${money(value)}`).join(". ")}>
+              {earningsByWeek.map((value, index) => (
+                <div key={index} className={value < 0 ? "negative" : undefined}>
+                  <div><span style={{ height: `${Math.max(3, Math.abs(value) / peakEarnings * 100)}%` }} /></div>
+                  <small>{index * 7 + 1}</small>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="sellerWalletRight">
           <div className="sellerWithdrawPromo">
@@ -5514,13 +5492,8 @@ function SellerReviewsSummary() {
   );
 }
 
-function SellerKyc({ seller, save }) {
-  const [files, setFiles] = useState({});
-  const [previews, setPreviews] = useState({});
-  const [progress, setProgress] = useState({});
-  const [feedback, setFeedback] = useState({});
-  const [previewDocument, setPreviewDocument] = useState(null);
-  const docs = [
+function sellerKycDocuments(seller) {
+  return [
     ["pan", "PAN Card"],
     ["addressProof", "Address Proof"],
     ["aadharFront", "Owner / Company Aadhar Card (Front)"],
@@ -5528,7 +5501,21 @@ function SellerKyc({ seller, save }) {
     ["cancelledCheque", "Cancelled Cheque"],
     ...(seller.isGstRegistered ? [["gstCertificate", "GST Certificate"]] : []),
   ];
+}
+
+function SellerKyc({ seller, save }) {
+  const [files, setFiles] = useState({});
+  const [previews, setPreviews] = useState({});
+  const [progress, setProgress] = useState({});
+  const [feedback, setFeedback] = useState({});
+  const [previewDocument, setPreviewDocument] = useState(null);
+  const docs = sellerKycDocuments(seller);
   const sellerLocked = seller.approvalStatus === "approved";
+  const documentStatuses = docs.map(([type]) => seller.kyc?.[type]?.status);
+  const inferredStatus = documentStatuses.includes("rejected") ? "rejected"
+    : documentStatuses.some((status) => status === "pending" || status === "approved") ? "pending" : "not_submitted";
+  const overallStatus = sellerLocked ? "approved" : seller.kyc?.status || seller.kycStatus || inferredStatus;
+  const overallLabels = { approved: "Approved", pending: "Verification pending", rejected: "Rejected" };
   const choose = (type, file) => {
     if (!file) return;
     if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
@@ -5559,8 +5546,8 @@ function SellerKyc({ seller, save }) {
             account.
           </p>
         </div>
-        <span className={`status ${sellerLocked ? "approved" : "pending"}`}>
-          {sellerLocked ? "Seller verified" : "Verification pending"}
+        <span className={`status ${overallStatus === "not_submitted" ? "pending" : overallStatus}`}>
+          {overallLabels[overallStatus] || "Not submitted"}
         </span>
       </div>
       {sellerLocked && (
@@ -5689,7 +5676,7 @@ function SellerKyc({ seller, save }) {
               )}
               {locked && (
                 <p className="mutedText">
-                  {doc.status === "approved"
+                  {sellerLocked || doc.status === "approved"
                     ? "Verified and approved by the administrator."
                     : "Uploaded successfully and awaiting admin verification."}
                 </p>
@@ -5736,6 +5723,7 @@ function SellerKyc({ seller, save }) {
 }
 function SellerBank({ seller, save }) {
   const locked = Boolean(seller.bankDetails?.verifiedAt);
+  const kycApproved = sellerKycDocuments(seller).every(([type]) => seller.kyc?.[type]?.status === "approved");
   const [form, setForm] = useState({
     ...(seller.bankDetails || {}),
     confirmAccountNumber: seller.bankDetails?.accountNumber || "",
@@ -5771,7 +5759,7 @@ function SellerBank({ seller, save }) {
       onSubmit={async (event) => {
         event.preventDefault();
         if (locked) { await save({ upiId: form.upiId || "", upiDisplayName: form.upiDisplayName || "" }); return; }
-        if (!numbersMatch) return;
+        if (busy || !kycApproved || !numbersMatch) return;
         setBusy(true);
         setLookupStatus("");
         try {
@@ -5896,6 +5884,9 @@ function SellerBank({ seller, save }) {
           />
         </label>
       )}
+      {!locked && !kycApproved && (
+        <p className="accountNotice full">Seller bank verification is available after all required KYC documents are approved.</p>
+      )}
       {lookupStatus && <p className="accountNotice full">{lookupStatus}</p>}
       {form.confirmAccountNumber && !numbersMatch && (
         <p className="errorText full">Account numbers do not match.</p>
@@ -5905,6 +5896,7 @@ function SellerBank({ seller, save }) {
           className="primaryButton"
           disabled={
             busy ||
+            !kycApproved ||
             !numbersMatch ||
             !form.bankName ||
             !form.branch ||

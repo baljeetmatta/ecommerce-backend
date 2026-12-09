@@ -198,7 +198,7 @@
 .recentCustomerAvatar { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; color: #6c3bea; background: #eee8ff; font-weight: 700; }
 .recentCustomerAvatar.tone1 { color: #d88916; background: #fff0d9; }.recentCustomerAvatar.tone2 { color: #168c87; background: #dff5f2; }.recentCustomerAvatar.tone3 { color: #d23e72; background: #ffe5ed; }
 .recentOrderAmount small { display: inline-block; padding: 3px 9px; border-radius: 999px; font-weight:700; }
-.recentOrderAmount small.prepaid{color:#5f45c5;background:#eeeaff}.recentOrderAmount small.cod{color:#b56512;background:#fff0d3}
+.recentOrderAmount small.prepaid{color:#056649;background:#dcf6ea}.recentOrderAmount small.cod{color:#864100;background:#ffedcc}
 @media (max-width: 760px) { .sellerRecentOrderList article { grid-template-columns: minmax(0,1fr) minmax(120px,auto); grid-template-areas:"order customer" "amount status"; gap:10px 16px; align-items:center; } .recentOrderId{grid-area:order}.recentCustomer{grid-area:customer;min-width:0}.recentOrderAmount{grid-area:amount}.sellerRecentOrderList .orderBadge{grid-area:status;align-self:center;justify-self:end;min-width:92px;box-sizing:border-box;text-align:center;white-space:nowrap;line-height:1.2}.recentCustomerAvatar{display:none}.sellerRecentOrderList article>svg{display:none} }
 .berrySellerWorkspace .sellerNav .brandMark{font-size:0;background:#fff url('/images/e-commerce/logo.svg') center/contain no-repeat!important;border-radius:8px}
 .berrySellerWorkspace .sellerRecentOrders > header { padding: 18px 19px 4px; }
@@ -524,14 +524,14 @@
 .sellerMetricGrid{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.sellerMetricGrid>button{display:flex;align-items:center;justify-content:space-between;min-height:108px;padding:16px;border:1px solid var(--seller-border);border-radius:10px;background:#fff;text-align:left;box-shadow:0 5px 14px rgba(31,35,65,.04);cursor:pointer}.sellerMetricGrid>button>span{display:grid;gap:7px}.sellerMetricGrid small{color:#303649;font-size:11px}.sellerMetricGrid strong{font-size:21px}.sellerMetricGrid em{color:#21a569;font-size:8px;font-style:normal}.sellerMetricGrid i{display:grid;width:54px;height:54px;place-items:center;border-radius:12px;background:#eef2ff}.sellerMetricGrid svg{width:27px}.sellerMetricGrid .blue strong,.sellerMetricGrid .blue svg{color:#1467e7}.sellerMetricGrid .green strong,.sellerMetricGrid .green svg{color:#15a259}.sellerMetricGrid .orange strong,.sellerMetricGrid .orange svg{color:#f17c23}.sellerMetricGrid .purple strong,.sellerMetricGrid .purple svg{color:#6f2dde}.sellerMetricGrid .royal strong,.sellerMetricGrid .royal svg{color:#2862d9}.sellerMetricGrid .pink strong,.sellerMetricGrid .pink svg{color:#e73578}.sellerMetricGrid .green i{background:#e7f8eb}.sellerMetricGrid .orange i{background:#fff1e4}.sellerMetricGrid .purple i,.sellerMetricGrid .royal i{background:#eee9ff}.sellerMetricGrid .pink i{background:#ffeaf2}
 .sellerDashboardV3 .sellerAccountSetup{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 160px;min-height:225px;padding:27px 29px;border:1px solid #c3ead2;border-left:4px solid #20ad58;border-radius:21px;background:linear-gradient(110deg,#fff,#f1fff7);box-shadow:0 16px 34px rgba(25,126,72,.08)}.sellerDashboardV3 .sellerAccountSetup h3{margin:0 0 7px;font-size:18px}.sellerDashboardV3 .sellerAccountSetup p{margin:0;color:#777d90;font-size:12px}.sellerDashboardV3 .sellerAccountSetup .onboardingSteps{counter-reset:sellerstep;display:grid;grid-template-columns:repeat(5,1fr);margin-top:29px}.sellerDashboardV3 .sellerAccountSetup .onboardingStep{position:relative;display:grid;grid-template-columns:1fr;justify-items:center;align-content:start;gap:8px;min-width:0;padding:0;border:0;background:transparent;text-align:center;cursor:pointer}.sellerDashboardV3 .sellerAccountSetup .onboardingStep:not(:last-child)::after{content:"";position:absolute;z-index:0;top:21px;left:64%;width:72%;border-top:2px dashed #a9dbbd}.sellerDashboardV3 .sellerAccountSetup .onboardingStep>span{position:relative;z-index:1;display:grid;width:43px;height:43px;place-items:center;border-radius:50%;border:1px solid #d8dde8;background:#fff;color:#7f8597;font-size:12px;font-weight:800}.sellerDashboardV3 .sellerAccountSetup .onboardingStep.completed>span{border:0;background:linear-gradient(145deg,#35ce71,#09a94b);color:#fff;box-shadow:0 7px 15px rgba(31,154,79,.2)}.sellerDashboardV3 .sellerAccountSetup .onboardingStep>div{display:grid;justify-items:center;gap:3px}.sellerDashboardV3 .sellerAccountSetup .onboardingStep strong{color:#278f50;font-size:11px}.sellerDashboardV3 .sellerAccountSetup .onboardingStep small{color:#59a979;font-size:10px}.sellerDashboardV3 .sellerAccountSetup .setupActions{display:flex;align-items:center;justify-content:center;gap:16px}.sellerDashboardV3 .sellerAccountSetup .setupShield{position:relative;display:grid;place-items:center}.sellerDashboardV3 .sellerAccountSetup .setupShield svg{width:104px;height:104px;padding:22px;border-radius:50%;background:linear-gradient(145deg,#4bd782,#13ad55);color:#fff;box-shadow:0 0 0 14px #dcf7e6,0 0 0 26px rgba(220,247,230,.55)}.sellerDashboardV3 .sellerAccountSetup .setupShield b{position:absolute;display:grid;width:31px;height:31px;place-items:center;border-radius:50%;background:#fff;color:#dc2626}.sellerDashboardV3 .sellerAccountSetup .setupMinimize{display:grid;flex:0 0 34px;width:34px;height:34px;place-items:center;padding:0;border:1px solid #dbe7df;border-radius:10px;background:#fff;color:#627168;cursor:pointer}.sellerDashboardV3 .sellerAccountSetup.hasPending{border-color:#fecaca;border-left-color:#ef4444;background:linear-gradient(110deg,#fff,#fff7f7)}.sellerDashboardV3 .sellerAccountSetup.hasPending .onboardingStep:not(.completed)>span{border-color:#f87171;background:#ef4444;color:#fff;box-shadow:0 7px 15px rgba(239,68,68,.22)}.sellerDashboardV3 .sellerAccountSetup.hasPending .onboardingStep:not(.completed) strong,.sellerDashboardV3 .sellerAccountSetup.hasPending .onboardingStep:not(.completed) small{color:#dc2626}.sellerDashboardV3 .sellerAccountSetup.hasPending .onboardingStep:not(:last-child)::after{border-color:#f5b7b7}.sellerDashboardV3 .sellerAccountSetup.hasPending .setupShield svg{background:linear-gradient(145deg,#fb7185,#dc2626);box-shadow:0 0 0 14px #fee2e2,0 0 0 26px rgba(254,226,226,.55),0 18px 30px rgba(220,38,38,.18)}.sellerDashboardV3 .sellerAccountSetup.collapsed{grid-template-columns:minmax(0,1fr) auto;min-height:0;padding:16px 20px}.sellerDashboardV3 .sellerAccountSetup.collapsed h3{margin:0;font-size:15px}
 .sellerReferenceChart{padding:17px}.sellerReferenceChart .chartPlot{position:relative;margin-top:15px}.sellerReferenceChart svg{width:100%;height:245px}.sellerReferenceChart .gridLines{fill:none;stroke:#edf0f5;stroke-width:1}.sellerReferenceChart .fill{fill:url(#sellerReferenceFill)}.sellerReferenceChart .trend{fill:none;stroke:#6825e4;stroke-width:3}.chartValue{position:absolute;z-index:2;top:22px;left:44%;display:grid;padding:7px 10px;border-radius:7px;background:#fff;color:#262c40;font-size:11px;font-weight:800;box-shadow:0 5px 16px rgba(30,25,75,.12)}.chartValue small{color:#8990a0;font-size:7px}.chartDates{display:flex;justify-content:space-between;color:#8c92a4;font-size:8px}
-.sellerOrderDonut{padding:17px}.orderDonutBody{display:grid;grid-template-columns:125px minmax(0,1fr);align-items:center;gap:14px;margin-top:35px}.orderDonut{display:grid;width:118px;height:118px;place-items:center;border-radius:50%;background:conic-gradient(#31b94f 0 var(--delivered),#54a6df var(--delivered) 62%,#ff8b25 62% 78%,#f23f83 78% 90%,#8431d9 90%)}.orderDonut::before{content:"";grid-area:1/1;width:72px;height:72px;border-radius:50%;background:#fff}.orderDonut>span{z-index:1;grid-area:1/1;display:grid;text-align:center}.orderDonut strong{font-size:17px}.orderDonut small{color:#8c91a0;font-size:8px}.orderLegend{display:grid;gap:10px}.orderLegend p{display:flex;align-items:center;gap:6px;margin:0;color:#646a7d;font-size:8px}.orderLegend p i{width:7px;height:7px;border-radius:2px;background:#888}.orderLegend p strong{margin-left:auto;color:#303548}.orderLegend .delivered i{background:#31b94f}.orderLegend .shipped i{background:#54a6df}.orderLegend .processing i{background:#ff8b25}.orderLegend .pending i{background:#f23f83}.orderLegend .cancelled i{background:#8431d9}
-.sellerReferenceQuick{grid-column:1/-1;padding:17px}.sellerReferenceQuick nav{display:grid;grid-template-columns:repeat(8,1fr);gap:12px;margin-top:14px}.sellerReferenceQuick button{position:relative;display:grid;justify-items:center;gap:7px;padding:9px 5px;border:0;background:transparent;color:#2a3043;font-size:8px;font-weight:700;cursor:pointer}.sellerReferenceQuick button i{display:grid;width:52px;height:52px;place-items:center;border-radius:10px;background:#f1edff;color:#6d2ddd}.sellerReferenceQuick button:nth-child(2n) i{background:#fff0e5;color:#ec751e}.sellerReferenceQuick button:nth-child(3n) i{background:#e9f8ee;color:#159858}.sellerReferenceQuick svg{width:25px}.sellerReferenceQuick b{position:absolute;top:3px;right:21%;min-width:17px;padding:2px 4px;border-radius:99px;background:#7024df;color:#fff;font-size:7px}
+.sellerOrderDonut{padding:17px}.orderDonutBody{display:grid;grid-template-columns:125px minmax(0,1fr);align-items:center;gap:14px;margin-top:35px}.orderDonut{display:grid;width:118px;height:118px;place-items:center;border-radius:50%;background:var(--order-status-fill, var(--seller-border))}.orderDonut::before{content:"";grid-area:1/1;width:72px;height:72px;border-radius:50%;background:#fff}.orderDonut>span{z-index:1;grid-area:1/1;display:grid;text-align:center}.orderDonut strong{font-size:17px}.orderDonut small{color:#8c91a0;font-size:8px}.orderLegend{display:grid;gap:10px}.orderLegend p{display:flex;align-items:center;gap:6px;margin:0;color:#646a7d;font-size:8px}.orderLegend p i{width:7px;height:7px;border-radius:2px;background:#888}.orderLegend p strong{margin-left:auto;color:#303548}
+.sellerReferenceQuick{grid-column:1/-1;padding:17px}.sellerReferenceQuick nav{display:grid;grid-template-columns:repeat(8,1fr);gap:12px;margin-top:14px}.sellerReferenceQuick button{position:relative;display:grid;justify-items:center;gap:7px;padding:9px 5px;border:0;background:transparent;color:#2a3043;font-size:8px;font-weight:700;cursor:pointer}.sellerReferenceQuick button i{display:grid;width:52px;height:52px;place-items:center;border-radius:10px;background:#f1edff;color:#6d2ddd}.sellerReferenceQuick svg{width:25px}.sellerReferenceQuick b{position:absolute;top:3px;right:21%;min-width:17px;padding:2px 4px;border-radius:99px;background:#7024df;color:#fff;font-size:7px}
 .sellerStoreSummary,.sellerTopProducts,.sellerKycSummary{padding:17px}.sellerStoreSummary{grid-column:1}.sellerTopProducts{grid-column:1}.sellerKycSummary{grid-column:2;grid-row:5/span 2}.sellerStoreSummary p,.sellerKycSummary>p{display:flex;align-items:center;justify-content:space-between;margin:0;padding:10px 0;border-bottom:1px solid #f0f1f5;color:#656b7d;font-size:9px}.sellerStoreSummary p strong.blue{color:#2870db}.sellerStoreSummary p strong.orange{color:#ec8a22}.sellerStoreSummary p strong.red{color:#e84b5d}.sellerStoreSummary p strong.green{color:#18a564}.sellerStoreSummary p strong.pink{color:#e23e86}.sellerStoreSummary>button,.sellerTopProducts>button{width:100%;margin-top:11px;padding:8px;border:0;background:transparent;color:#672bd6;font-size:9px;font-weight:800;cursor:pointer}.sellerTopProducts article{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f1f5}.sellerTopProducts img,.productFallback{display:grid;width:40px;height:40px;place-items:center;border-radius:7px;background:#f1f2f5;object-fit:cover}.productFallback svg{width:20px}.sellerTopProducts article div{display:grid;gap:4px}.sellerTopProducts article strong{font-size:9px}.sellerTopProducts article small{color:#858b9c;font-size:7px}.sellerTopProducts article b{font-size:9px}.emptyDashboardData{color:#858b9c;font-size:9px}
 .sellerStoreSummary .sellerSummaryLink{display:flex;align-items:center;justify-content:space-between;width:100%;margin:0;padding:10px 0;border:0;border-bottom:1px solid #f0f1f5;background:transparent;color:#656b7d;font:inherit;font-size:9px;font-weight:400;text-align:left;cursor:pointer}.sellerStoreSummary .sellerSummaryLink:hover,.sellerStoreSummary .sellerSummaryLink:focus-visible{color:#672bd6;background:#faf8ff}.sellerStoreSummary .sellerSummaryLink strong.blue{color:#2870db}.sellerStoreSummary .sellerSummaryLink strong.orange{color:#ec8a22}.sellerStoreSummary .sellerSummaryLink strong.red{color:#e84b5d}.sellerStoreSummary .sellerSummaryLink strong.green{color:#18a564}.sellerStoreSummary .sellerSummaryLink strong.pink{color:#e23e86}
 .sellerDashboardV3 .sellerStoreSummary .sellerSummaryLink{font-size:14px}
-.orderLegend button{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:3px 2px;border:0;border-radius:5px;background:transparent;color:#646a7d;font:inherit;font-size:8px;text-align:left;cursor:pointer}.orderLegend button:hover,.orderLegend button:focus-visible{color:#672bd6;background:#faf8ff}.orderLegend button i{width:7px;height:7px;border-radius:2px;background:#888}.orderLegend button strong{margin-left:auto;color:#303548}.orderLegend button.delivered i{background:#31b94f}.orderLegend button.shipped i{background:#54a6df}.orderLegend button.processing i{background:#ff8b25}.orderLegend button.pending i{background:#f23f83}.orderLegend button.cancelled i{background:#8431d9}.sellerDashboardV3 .orderLegend button{font-size:11px}
+.orderLegend button{display:flex;align-items:center;gap:6px;width:100%;margin:0;padding:3px 2px;border:0;border-radius:5px;background:transparent;color:#646a7d;font:inherit;font-size:8px;text-align:left;cursor:pointer}.orderLegend button:hover,.orderLegend button:focus-visible{color:#672bd6;background:#faf8ff}.orderLegend button i{width:7px;height:7px;border-radius:2px;background:#888}.orderLegend button strong{margin-left:auto;color:#303548}.sellerDashboardV3 .orderLegend button{font-size:11px}
 .sellerKycSummary header>span,.sellerKycSummary b{padding:4px 8px;border-radius:99px;font-size:7px}.sellerKycSummary .verified{background:#e4f8ea;color:#15944e}.sellerKycSummary .pending{background:#fff2d5;color:#a7750b}.sellerKycSummary>p{justify-content:flex-start;gap:8px}.sellerKycSummary>p svg{width:15px}.sellerKycSummary>p b,.sellerKycSummary>p strong{margin-left:auto}.sellerKycNotice{display:flex;gap:9px;margin-top:13px;padding:12px;border-radius:9px;background:#edfaf3;color:#159257}.sellerKycNotice svg{width:19px}.sellerKycNotice span{display:grid;gap:4px}.sellerKycNotice strong{font-size:8px}.sellerKycNotice small{color:#687b70;font-size:7px;line-height:1.45}.sellerKycSummary>button{width:100%;margin-top:12px;padding:9px;border:0;border-radius:7px;background:#6724dc;color:#fff;font-size:8px;font-weight:800;cursor:pointer}
-.sellerReferenceOrders{grid-column:1/-1;overflow:hidden}.sellerReferenceOrders>header{padding:16px 17px 5px}.sellerReferenceOrders header button{border:0;background:transparent;color:#692bd8;font-size:8px;font-weight:800;cursor:pointer}.sellerReferenceOrders table{font-size:8px}.sellerReferenceOrders th{background:#fafafe;color:#858b9c}.orderBadge{padding:4px 8px;border-radius:99px;background:#fff2ce;color:#a97b12}.orderBadge.delivered{background:#e6f8ea;color:#168f4c}.orderBadge.shipped{background:#e5f2ff;color:#2774c7}.orderBadge.cancelled{background:#ffe8ed;color:#d83c60}
+.sellerReferenceOrders{grid-column:1/-1;overflow:hidden}.sellerReferenceOrders>header{padding:16px 17px 5px}.sellerReferenceOrders header button{border:0;background:transparent;color:#692bd8;font-size:8px;font-weight:800;cursor:pointer}.sellerReferenceOrders table{font-size:8px}.sellerReferenceOrders th{background:#fafafe;color:#858b9c}.orderBadge{padding:4px 8px;border-radius:99px;background:#fff2ce;color:#a97b12}.orderBadge.delivered{background:#e6f8ea;color:#168f4c}.orderBadge.shipped{background:#e8f2ff;color:#246bc1}.orderBadge.cancelled{background:#ffe8ed;color:#d83c60}
 .orderBadge.completed{background:#e6f8ea;color:#168f4c}.orderBadge.processing,.orderBadge.ready-to-ship,.orderBadge.ready-to-dispatch{background:#e8f2ff;color:#246bc1}.orderBadge.returned,.orderBadge.refunded{background:#fff0e1;color:#b86616}.orderBadge.failed,.orderBadge.rejected{background:#ffe8ed;color:#d83c60}
 .sellerBottomPromo{display:flex;align-items:center;justify-content:space-between;min-height:112px;padding:20px 24px;border-radius:11px;color:#fff}.sellerBottomPromo h3{margin:0 0 5px;font-size:16px}.sellerBottomPromo p{margin:0 0 13px;font-size:9px}.sellerBottomPromo button{padding:8px 13px;border:0;border-radius:6px;background:#fff;color:#5525d1;font-size:8px;font-weight:800;cursor:pointer}.sellerBottomPromo>svg{width:70px;height:70px}.sellerBottomPromo.sales{background:linear-gradient(110deg,#4520cb,#7723dd)}.sellerBottomPromo.referral{background:linear-gradient(110deg,#078eac,#14b88c)}
 @media(max-width:1120px){.sellerMetricGrid{grid-template-columns:repeat(2,1fr)}.sellerReferenceQuick nav{grid-template-columns:repeat(4,1fr)}.sellerStoreSummary,.sellerTopProducts,.sellerKycSummary{grid-column:auto;grid-row:auto}.sellerDashboardV3{grid-template-columns:1fr 1fr}.sellerReferenceChart,.sellerOrderDonut{grid-column:auto}.sellerReferenceOrders,.sellerReferenceQuick,.sellerReferenceWelcome,.sellerMetricGrid{grid-column:1/-1}}
@@ -739,7 +739,7 @@
 .sellerAccountGstBadge{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:5px 10px;border-radius:20px;background:#2563eb;color:#fff;font-size:11px;font-weight:600;line-height:1.3;letter-spacing:.03em;text-transform:uppercase}
 .sellerAccountSummaryBusiness{margin:6px 0 0;color:#d4dfd7;font-size:14px}.sellerAccountSummaryContact{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:7px}.sellerAccountSummaryContact a{color:#b8c5bd;font-size:15px;text-decoration:none;overflow-wrap:anywhere}.sellerAccountSummaryContact a:hover{text-decoration:underline}
 .sellerAccountSummaryMeta{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:8px;font-size:13px;line-height:1.5;color:#a7b8ad}.sellerAccountSummaryMeta span{overflow-wrap:anywhere}
-.sellerAccountSummary .sellerAccountSummaryEdit{border:0;border-radius:12px;background:#20cc60;color:#fff;padding:10px 15px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}.sellerAccountSummary .sellerAccountSummaryEdit:hover{background:#18b852}.sellerAccountSummary a:focus-visible,.sellerAccountSummary button:focus-visible{outline:3px solid #a2f4c0;outline-offset:4px}
+.sellerAccountSummary .sellerAccountSummaryEdit{border:0;border-radius:12px;background:#20cc60;color:#10251a;padding:10px 15px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}.sellerAccountSummary .sellerAccountSummaryEdit:hover{background:#18b852}.sellerAccountSummary a:focus-visible,.sellerAccountSummary button:focus-visible{outline:3px solid #a2f4c0;outline-offset:4px}
 @media(max-width:600px){.sellerAccountSummary{align-items:flex-start;gap:12px;padding:18px 16px}.sellerAccountSummaryActions{width:104px;gap:8px}.sellerAccountSummaryAvatar{width:88px;height:88px;border-radius:15px}.sellerAccountSummaryTitle{gap:6px}.sellerAccountSummaryTitle h2{font-size:20px}.sellerAccountSummaryBadge,.sellerAccountGstBadge{padding:4px 7px;font-size:10px}.sellerAccountSummaryContact{flex-direction:column}.sellerAccountSummaryMeta{flex-direction:column}.sellerAccountSummary .sellerAccountSummaryEdit{padding:8px 10px;font-size:12px}}
 .berrySellerWorkspace .sellerMobileIdentity > img.sellerHeaderAvatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .berrySellerWorkspace .sellerMobileIdentity:has(> img.sellerHeaderAvatar) { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
@@ -749,3 +749,224 @@
 .transactionDetailsOverlay .transactionDetails{display:block;overflow-y:auto}
 .transactionDetailsOverlay .transactionDetailsFooter{position:sticky;bottom:0;z-index:3;background:#fff;border-top:1px solid #eceaf2;padding-bottom:max(18px,env(safe-area-inset-bottom))}
 .transactionDetailsOverlay .transactionDetailsHeader h2,.transactionDetailsOverlay .transactionDetails dd{overflow-wrap:anywhere;min-width:0}
+
+.sellerWalletStats .balance {
+  --wallet-ink: #217a4a;
+  --wallet-icon: #217a4a;
+  --wallet-tint: #e4f8ee;
+  --wallet-border: #c3ecda;
+}
+
+.sellerWalletStats .withdrawable {
+  --wallet-ink: #b43f38;
+  --wallet-icon: #b43f38;
+  --wallet-tint: #fdecea;
+  --wallet-border: #f4cdc8;
+}
+
+.sellerWalletStats .commission {
+  --wallet-ink: #0c684a;
+  --wallet-icon: #16805e;
+  --wallet-tint: #e0f6ef;
+  --wallet-border: #bfe8da;
+}
+
+.sellerWalletStats .pending {
+  --wallet-ink: #414b5c;
+  --wallet-icon: #556174;
+  --wallet-tint: #edf1f6;
+  --wallet-border: #dbe2ec;
+}
+
+.sellerWalletStats article {
+  border-color: var(--wallet-border);
+  background: linear-gradient(145deg, #fff, var(--wallet-tint) 88%);
+}
+
+.sellerWalletStats article > svg {
+  background: var(--wallet-icon);
+  color: #fff;
+}
+
+.sellerWalletStats article > strong {
+  color: var(--wallet-ink);
+}
+
+.sellerWalletPage .sellerEarningsChart {
+  min-height: 0;
+  padding: 18px;
+}
+
+.sellerWalletPage .sellerEarningsChart > strong {
+  color: #217a4a;
+}
+
+.sellerWalletWeeklyChart {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  text-align: center;
+}
+
+.sellerWalletWeeklyChart > div > div {
+  display: flex;
+  height: 72px;
+  justify-content: center;
+  align-items: end;
+  border-bottom: 1px solid #e6def4;
+}
+
+.sellerWalletWeeklyChart span {
+  width: 60%;
+  max-width: 25px;
+  border-radius: 4px 4px 0 0;
+  background: #217a4a;
+}
+
+.sellerWalletWeeklyChart .negative span {
+  background: #b43f38;
+}
+
+.sellerWalletWeeklyChart small {
+  color: #656a7d;
+}
+
+.sellerWalletPage .sellerWithdrawPromo {
+  background: #b43f38;
+}
+
+.sellerWalletPage .sellerWithdrawPromo button {
+  color: #b43f38;
+}
+
+.sellerWalletPage .sellerWithdrawPromo > svg {
+  color: #fff0ef;
+}
+
+/* Seller dashboard palette from mobile-seller DashboardScreen and theme. */
+.berrySellerWorkspace.sellerDashboardScreen {
+  --seller-purple: #6226cf;
+  --seller-muted: #656a7d;
+  --seller-border: #e6def4;
+  --seller-canvas: #f7f4ff;
+  background: var(--seller-canvas) !important;
+}
+
+.sellerDashboardScreen.berrySellerWorkspace .partnerContent {
+  background: var(--seller-canvas) !important;
+}
+
+.sellerDashboardV3 [data-tone="blue"] {
+  --dashboard-ink: #1747a2;
+  --dashboard-accent: #3266dc;
+  --dashboard-tint: #e9f0ff;
+  --dashboard-border: #cfddff;
+}
+
+.sellerDashboardV3 [data-tone="emerald"] {
+  --dashboard-ink: #0c684a;
+  --dashboard-accent: #168d68;
+  --dashboard-tint: #e4f8ee;
+  --dashboard-border: #c3ecda;
+}
+
+.sellerDashboardV3 [data-tone="violet"] {
+  --dashboard-ink: #5525a5;
+  --dashboard-accent: #7134cf;
+  --dashboard-tint: #f0e8ff;
+  --dashboard-border: #e4d3ff;
+}
+
+.sellerDashboardV3 [data-tone="teal"] {
+  --dashboard-ink: #075b69;
+  --dashboard-accent: #087e8e;
+  --dashboard-tint: #e0f7fa;
+  --dashboard-border: #bcebf0;
+}
+
+.sellerDashboardV3 [data-tone="amber"] {
+  --dashboard-ink: #854712;
+  --dashboard-accent: #b86715;
+  --dashboard-tint: #fff3df;
+  --dashboard-border: #f4ddba;
+}
+
+.sellerDashboardV3 [data-tone="rose"] {
+  --dashboard-ink: #9a3155;
+  --dashboard-accent: #bf426d;
+  --dashboard-tint: #fdeaf1;
+  --dashboard-border: #f5cfdf;
+}
+
+.sellerDashboardV3 .sellerMetricGrid > button {
+  border-color: var(--dashboard-border);
+  background: linear-gradient(145deg, #fff, var(--dashboard-tint) 88%);
+}
+
+.sellerDashboardV3 .sellerMetricGrid :is(strong, em) {
+  color: var(--dashboard-ink);
+}
+
+.sellerDashboardV3 .sellerReferenceQuick button {
+  border: 1px solid var(--dashboard-border);
+  background: var(--dashboard-tint);
+  color: var(--dashboard-ink);
+}
+
+.sellerDashboardV3 :is(.sellerMetricGrid, .sellerReferenceQuick) button i {
+  background: var(--dashboard-accent);
+  color: #fff;
+}
+
+.sellerDashboardV3 .sellerReferenceChart .gridLines {
+  stroke: var(--seller-border);
+}
+
+.sellerDashboardV3 .sellerRecentOrderList article {
+  border-color: var(--seller-border);
+}
+
+.sellerDashboardV3 .sellerBottomPromo.referral {
+  border: 1px solid #eee6ff;
+  background: #fff;
+  color: var(--seller-ink);
+}
+
+.sellerDashboardV3 .sellerBottomPromo.referral p {
+  color: var(--seller-muted);
+}
+
+.sellerDashboardV3 .sellerBottomPromo.referral > svg {
+  color: var(--seller-purple);
+}
+
+.sellerDashboardV3 .sellerBottomPromo.referral button {
+  border: 1px solid var(--seller-purple);
+  color: var(--seller-purple);
+}
+
+.sellerDashboardV3 .chartValue {
+  color: #471798;
+}
+
+.sellerDashboardV3 :is(.chartDates, .chartValue small, .orderDonut small, .emptyDashboardData) {
+  color: var(--seller-muted);
+}
+
+.sellerDashboardV3 :is(.sellerStoreSummary, .sellerTopProducts, .sellerKycSummary, .sellerReferenceOrders header) > button {
+  color: var(--seller-purple);
+}
+
+.sellerDashboardV3 .sellerKycSummary > button {
+  border: 1px solid var(--seller-purple);
+  background: #fff;
+}
+
+.sellerDashboardV3 .sellerKycSummary > p > strong {
+  color: #d89500;
+}
+
+.sellerDashboardV3 .orderLegend button {
+  color: #555c72;
+}

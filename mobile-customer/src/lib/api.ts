@@ -24,6 +24,8 @@ async function request<T = any>(path: string, options: RequestInit = {}): Promis
 const body = (value: unknown, method = 'POST'): RequestInit => ({ method, body: JSON.stringify(value) });
 export const api = {
  bootstrap: () => request('/storefront?bootstrap=1&v=2'), catalog: () => request('/storefront/catalog?v=2'), product: (id: string) => request(`/storefront/catalog/${encodeURIComponent(id)}?v=2`),
+ recordProductEngagement: (type: 'impressions' | 'clicks', productIds: string | string[]) =>
+  request<void>('/storefront/product-engagement', body({ type, productIds: typeof productIds === 'string' ? [productIds] : productIds })),
  login: (payload: {email:string; password:string}) => request('/auth/customer/login', body(payload)), register: (payload: unknown) => request('/auth/customer/register', body(payload)),
  me: () => request('/auth/customer/me'), account: () => request('/auth/customer/account'), updateProfile: (payload: unknown) => request('/auth/customer/account/profile', body(payload, 'PATCH')),
  addresses: (addresses: Address[]) => request('/auth/customer/account/addresses', body({addresses}, 'PUT')),

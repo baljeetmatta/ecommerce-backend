@@ -134,7 +134,7 @@ function CustomerOrder({ id, number, isTracking, requestedAction, requestedItem 
   <OrderReturns {...panel} onReturn={index => setAction({ kind: 'return', index })} />
  </>;
 
- return <Screen title={isTracking ? 'Order Tracking' : 'Order details'} back style={styles.screen} loading={!order && !detailError}>
+ return <Screen title={isTracking ? 'Order Tracking' : 'Order details'} back loading={!order && !detailError}>
   <ScrollView refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} />} contentContainerStyle={styles.content}>
    {!!detailError && <View style={styles.card}><Text accessibilityRole="alert" style={styles.error}>{detailError}</Text><Button title="Retry" variant="outline" onPress={() => void refresh(true)} /></View>}
    {!!message && <Text accessibilityLiveRegion="polite" style={styles.notice}>{message}</Text>}
@@ -246,7 +246,6 @@ function OrderActionDialog({ action, order, onClose, onComplete }: { action: Ord
 }
 
 const styles = StyleSheet.create({
- screen: { backgroundColor: '#fdfefd' },
  mode: { color: '#202423', fontSize: 15 },
  content: { padding: 16, paddingBottom: 40, gap: 14, maxWidth: 780, width: '100%', alignSelf: 'center' },
  title: { fontSize: 25, fontWeight: '900', color: colors.ink },

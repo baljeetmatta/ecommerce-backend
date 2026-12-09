@@ -29,11 +29,11 @@ export function ShopProvider({children}:PropsWithChildren){
   if(!cancelled){setCart(items);setWishlist(saved);setLoadedOwner(owner)}
  })().catch((e)=>{if(!cancelled)setSyncError(e.message)});return()=>{cancelled=true}},[owner,ready,cartRevision]);
  useEffect(()=>{if(loadedOwner!==owner)return;void AsyncStorage.setItem(`customer_cart_${owner}`,JSON.stringify(cart));const revision=++version.current;if(owner==='guest')return;
-  const timer=setTimeout(()=>{syncQueue.current=syncQueue.current.catch(()=>{}).then(async()=>{
+  syncQueue.current=syncQueue.current.catch(()=>{}).then(async()=>{
    if(currentOwner.current!==owner||version.current!==revision)return;
    try{await api.saveCart(cart);if(currentOwner.current===owner&&version.current===revision)setSyncError('')}
    catch(e:any){if(currentOwner.current===owner&&version.current===revision)setSyncError(`Cart sync unavailable: ${e.message}`)}
-  })},600);return()=>clearTimeout(timer);
+  });
  },[cart,owner,loadedOwner]);
  useEffect(()=>{if(loadedOwner===owner)void AsyncStorage.setItem(`customer_wishlist_${owner}`,JSON.stringify(wishlist))},[wishlist,owner,loadedOwner]);
  useEffect(()=>{if(!store.products.length||loadedOwner!==owner)return;setCart(items=>items.map(i=>{const p=store.products.find(p=>p._id===i.product._id);return p?{...i,product:p,variant:i.variant?.sku?p.variants?.find(v=>v.sku===i.variant?.sku):undefined}:i}));},[store.products,loadedOwner]);

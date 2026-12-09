@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { ProductGrid } from '@/components/HomeContent';
 import { Button, EmptyState } from '@/components/Ui';
@@ -34,16 +34,25 @@ function SellerStorefront({ id }: { id?: string }) {
   return () => { current = false; };
  }, [id, houseStore, attempt]);
 
- const name = houseStore ? 'HRS Basket' : seller?.businessName || seller?.companyName || seller?.name || 'Seller store';
+ const shopName = store.settings.shopName || 'HRS Basket';
+ const shopContact = store.settings.contactDetails;
+ const name = houseStore ? shopName : seller?.businessName || seller?.companyName || seller?.name || 'Seller store';
  const avatar = mediaUrl(houseStore ? store.settings.logoUrl : seller?.profileImage);
- const location = [seller?.city, seller?.state].filter(Boolean).join(', ');
+ const location = (houseStore
+  ? [shopContact?.address || store.settings.address, shopContact?.city, shopContact?.state]
+  : [seller?.city, seller?.state]).filter(Boolean).join(', ');
+ const email = houseStore ? shopContact?.email || store.settings.email : undefined;
  const joined = seller?.createdAt ? new Date(seller.createdAt) : undefined;
  const identifiers = new Set([id, seller?._id, seller?.id, seller?.sellerNumber].filter(Boolean).map(value => value!.toLowerCase()));
- const products = store.products.filter(product => {
+ const sellerItems = store.products.filter(product => {
   const owner = productSeller(product);
   if (houseStore) return !owner;
   return [owner?._id, owner?.id, owner?.sellerNumber].some(value => value && identifiers.has(value.toLowerCase()));
  });
+ const products = sellerItems.filter(product => product.displayType !== 'Reel');
+ const reels = sellerItems.filter(product => product.displayType === 'Reel' && (product.videoUrl || product.media?.some(media => media.type === 'video')));
+ const contactPhone = houseStore ? shopContact?.mobile || shopContact?.phone || store.settings.phone : seller?.mobile;
+ const phone = contactPhone?.replace(/[^\d+]/g, '');
 
  return <Screen title={name} back loading={!!id && !error && ((!houseStore && !seller) || initialLoading)}>
   <ScrollView contentContainerStyle={s.content}>
@@ -58,11 +67,22 @@ function SellerStorefront({ id }: { id?: string }) {
      <View style={s.profileText}>
       <Text accessibilityRole="header" style={s.name}>{name}</Text>
       {!!location && <Text style={s.detail}>{location}</Text>}
+      {!!email && <Text style={s.detail}>{email}</Text>}
       {!!seller?.sellerNumber && <Text style={s.detail}>Seller ID: {seller.sellerNumber}</Text>}
       {joined && Number.isFinite(joined.getTime()) && <Text style={s.detail}>Selling since {joined.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Text>}
       {!!seller?.reviewCount && <Text style={s.detail}>★ {seller.averageRating} · {seller.reviewCount} {seller.reviewCount === 1 ? 'review' : 'reviews'}</Text>}
      </View>
     </View>
+    {!!phone && <Button title="Call seller" onPress={() => {
+     void Linking.openURL(`tel:${phone}`).catch(() => Alert.alert('Unable to open the dialer', phone));
+    }} />}
+    {!catalogError && <>
+     <Text accessibilityRole="header" style={s.heading}>Reels ({reels.length})</Text>
+     {reels.length ? <Button title="Watch seller reels" onPress={() => router.push({
+      pathname: '/reels', params: { sellerId: seller?._id || id, sellerNumber: seller?.sellerNumber },
+     })} />
+      : <Text style={s.detail}>No active reels from this seller yet.</Text>}
+    </>}
     <Text accessibilityRole="header" style={s.heading}>{catalogError ? 'Products' : `Products (${products.length})`}</Text>
     {catalogError ? <View style={s.feedback}><Text accessibilityRole="alert" style={s.error}>{catalogError}</Text><Button title="Retry products" onPress={() => void reload()} /></View>
      : products.length ? <ProductGrid products={products} />

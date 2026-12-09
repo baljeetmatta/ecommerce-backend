@@ -100,7 +100,7 @@ function SellerProductTable({ products, categories, busy, onView, onEdit, onTogg
   </View>;
 }
 
-function SellerProductDetails({ product, categories, busy, onBack, onEdit }) {
+function SellerProductDetails({ product, categories, busy, onBack, onEdit, onEngagement }) {
   const [reelError, setReelError] = useState("");
   const images = [...new Set((product.media || []).filter(item => item.type === "image" && item.url).map(item => item.url))];
   const dimensions = [["Length", product.length], ["Width", product.breadth], ["Height", product.height]];
@@ -120,6 +120,7 @@ function SellerProductDetails({ product, categories, busy, onBack, onEdit }) {
     <View style={styles.actions}>
       <ListingAction label="Back to products" onPress={onBack} />
       <ListingAction label="Edit product" onPress={onEdit} disabled={busy} />
+      <ListingAction label="Engagement" onPress={onEngagement} />
     </View>
     <View style={styles.panel}>
       <Text style={styles.small}>Product details</Text>
@@ -174,7 +175,7 @@ export default function ProductsScreen({ role, products = [], links = [], option
     return <ProductEditorScreen product={product} products={products} options={options} user={user} busy={busy} withAction={withAction} scrollToTop={scrollToTop} setCalculatorLauncher={setCalculatorLauncher} onDone={() => open("list")} />;
   }
   if (role === "seller" && mode === "detail" && product) {
-    return <SellerProductDetails product={product} categories={categories} busy={busy} onBack={() => open("list")} onEdit={() => open("edit", product._id)} />;
+    return <SellerProductDetails product={product} categories={categories} busy={busy} onBack={() => open("list")} onEdit={() => open("edit", product._id)} onEngagement={() => onNavigate("engagement", { productId: product._id })} />;
   }
 
   const search = query.trim().toLowerCase();
@@ -252,6 +253,8 @@ function ResellerCatalog({ products, links, query, setQuery, availableWidth, onN
                   <View style={styles.catalogActions}>
                     <Button title="Product details" outline color={catalogAccent} disabled={!available}
                       onPress={() => onNavigate("add", { productId: id, linkId: link._id })} />
+                    <Button title="Engagement" icon="stats-chart-outline" outline color={catalogAccent} disabled={!available}
+                      onPress={() => onNavigate("engagement", { productId: id })} />
                     <Button title="Share" icon="share-social-outline" color={catalogAccent}
                       onPress={() => onNavigate("add", { productId: id, linkId: link._id, share: true })} />
                   </View>

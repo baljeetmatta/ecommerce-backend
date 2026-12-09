@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { api } from "../services/api.js";
 import { openPayuModal, readPayuReturn, clearPayuReturn, clearWalletPaymentAttempt } from "../utils/payuCheckout.js";
 const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(value);
-export default function SellerWalletRepayment({ wallet, onPaid, showAddFunds = false, role = "seller", hideTrigger = false }) {
+export default function SellerWalletRepayment({ wallet, onPaid, showAddFunds = false, role = "seller", hideTrigger = false, triggerLabel = "Add Funds" }) {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef(null);
   const openerRef = useRef(null);
@@ -149,7 +149,7 @@ export default function SellerWalletRepayment({ wallet, onPaid, showAddFunds = f
     };
   }, [open]);
   return <>
-    {!hideTrigger && (showAddFunds || due > 0 || retry) && <button className="sellerWithdrawButton walletAddFundsButton" type="button" onClick={openDialog}><Plus size={18} />Add Funds</button>}
+    {!hideTrigger && (showAddFunds || due > 0 || retry) && <button className="sellerWithdrawButton walletAddFundsButton" type="button" onClick={openDialog}><Plus size={18} aria-hidden="true" />{triggerLabel}</button>}
     {open && createPortal(<div className="modalOverlay walletFundingOverlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
       <section className="walletFundingDialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header><h2 id={titleId}>Add funds to {role} wallet</h2><button className="walletFundingClose" type="button" aria-label="Close add funds" disabled={busy} onClick={() => setOpen(false)}><X size={20} /></button></header>

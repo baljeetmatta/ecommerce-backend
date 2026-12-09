@@ -6,7 +6,11 @@ import SellerTransactionCard from "@/components/SellerTransactionCard";
 import { Button, DataRow, EmptyState, Field, Notice } from "@/components/Ui";
 import { formatMoney, rowsFrom } from "@/lib/api";
 import { exportSellerStatement } from "@/lib/files";
-import { colors, portalPanel, usePartnerTheme } from "@/theme";
+import { colors, portalPanel, sellerGradient, usePartnerTheme } from "@/theme";
+
+const walletViolet = "#5724aa";
+const walletBlue = "#2457a5";
+const walletAmber = "#8a4608";
 
 const walletTones = {
   green: { ink: colors.success, accent: colors.success, tint: "#e4f8ee", border: "#c3ecda" },
@@ -133,7 +137,7 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
       <Notice message={error} error />
       <Field label="Amount (₹)" value={amount} onChangeText={value => { setAmount(value); setChallengeId(""); setOtp(""); setVerified(false); }} keyboardType="decimal-pad" placeholder="Enter an amount" />
       {seller && challengeId && !verified ? <Field label="Email verification code" value={otp} onChangeText={value => setOtp(value.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" maxLength={6} /> : null}
-      <Button title={role === "seller" ? challengeId ? verified ? "Retry withdrawal" : "Verify code & request withdrawal" : "Send withdrawal code" : "Request withdrawal"} loading={busy} onPress={request} disabled={!amount || balance <= 0 || !canWithdraw || (seller && !!challengeId && !verified && otp.length !== 6)} />
+      <Button title={role === "seller" ? challengeId ? verified ? "Retry withdrawal" : "Verify code & request withdrawal" : "Send withdrawal code" : "Request withdrawal"} color={seller ? undefined : walletViolet} loading={busy} onPress={request} disabled={!amount || balance <= 0 || !canWithdraw || (seller && !!challengeId && !verified && otp.length !== 6)} />
       {seller && challengeId && <Button title="Send a new code" outline disabled={busy} onPress={() => { setChallengeId(""); setOtp(""); setVerified(false); setNotice(""); setError(""); }} />}
   </>;
   const compact = width / Math.max(fontScale, 1) < 360;
@@ -189,25 +193,58 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
           <Button title={bank.accountNumber ? "Change Account" : "Add Bank Account"} outline onPress={() => onNavigate("bank")} />
         </View>
       </> : <>
-        <View style={[styles.balance, { backgroundColor: theme.primary }]}>
-          <Text style={[styles.balanceLabel, { color: theme.onPrimaryMuted }]}>Available wallet balance</Text>
+        <View style={styles.resellerBalance}>
+          <View style={styles.resellerHeading}>
+            <View style={[styles.resellerIcon, styles.balanceIcon]}>
+              <Ionicons name="wallet-outline" size={22} color="#fff" />
+            </View>
+            <Text style={[styles.balanceLabel, styles.resellerLabel, styles.balanceCaption]}>Available wallet balance</Text>
+          </View>
           <Text style={styles.balanceValue}>{formatMoney(balance)}</Text>
-          <Text style={[styles.balanceNote, { color: theme.onPrimaryMuted }]}>Total credited {formatMoney(wallet.totalCredited)}</Text>
+          <View style={styles.creditedRow}>
+            <Ionicons name="arrow-down-circle-outline" size={18} color="#ffdfa0" />
+            <Text style={[styles.balanceNote, styles.resellerLabel, styles.balanceCaption]}>Total credited</Text>
+            <Text style={styles.creditedValue}>{formatMoney(wallet.totalCredited)}</Text>
+          </View>
+          <Button title="Add money" icon="add-circle-outline" color={walletAmber} outline onPress={() => onNavigate("fund-wallet")} />
         </View>
-        <Button title="Add money" outline onPress={() => onNavigate("fund-wallet")} />
-        <Text style={styles.title}>Withdraw earnings</Text>
-        {withdrawalForm}
+        <View style={[styles.panel, styles.resellerWithdrawal]}>
+          <View style={styles.resellerHeading}>
+            <View style={[styles.resellerIcon, styles.withdrawIcon]}>
+              <Ionicons name="arrow-up-circle-outline" size={23} color={walletViolet} />
+            </View>
+            <Text style={[styles.title, styles.resellerLabel, { color: walletViolet }]} accessibilityRole="header">Withdraw earnings</Text>
+          </View>
+          {withdrawalForm}
+        </View>
       </>}
-      <View style={seller ? styles.panel : styles.stack}>
+      <View style={[styles.panel, !seller && styles.resellerActivity]}>
         <View style={styles.activityHeader}>
-          <Text style={styles.title} accessibilityRole="header">{seller ? "Recent Transactions" : "Wallet activity"}</Text>
+          {seller ? (
+            <Text style={styles.title} accessibilityRole="header">Recent Transactions</Text>
+          ) : (
+            <View style={styles.resellerHeading}>
+              <View style={[styles.resellerIcon, styles.activityIcon]}>
+                <Ionicons name="time-outline" size={23} color={walletBlue} />
+              </View>
+              <Text style={[styles.title, styles.resellerActivityTitle]} accessibilityRole="header">Wallet activity</Text>
+            </View>
+          )}
           {seller && <Pressable accessibilityRole="link" accessibilityLabel="View all transactions"
             style={styles.activityLink} onPress={() => onNavigate("transactions")}>
             <Text style={{ color: theme.primary, fontWeight: "800" }}>View All</Text>
           </Pressable>}
         </View>
-        {!history.length ? (
+        {!history.length ? seller ? (
           <EmptyState title="No wallet activity" detail="Payouts, credits, withdrawals and wallet transactions will appear here." icon="wallet-outline" />
+        ) : (
+          <View style={styles.resellerEmpty}>
+            <View style={[styles.resellerIcon, styles.activityIcon]}>
+              <Ionicons name="receipt-outline" size={23} color={walletBlue} />
+            </View>
+            <Text style={styles.resellerEmptyTitle}>No wallet activity</Text>
+            <Text style={[styles.muted, styles.resellerEmptyText]}>Payouts, credits, withdrawals and wallet transactions will appear here.</Text>
+          </View>
         ) : seller ? history.slice(0, 5).map((entry, index) => (
           <SellerTransactionCard key={entry._id || index} entry={entry} />
         )) : history.map((entry, index) => {
@@ -218,6 +255,7 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
             subtitle={`${entry.status || entry.type || "Processed"} · ${new Date(entry.createdAt || entry.paidAt || Date.now()).toLocaleDateString()}`}
             right={formatMoney(amount)} icon="swap-horizontal-outline" />;
         })}
+        {!seller && <Button title="Refresh wallet" outline icon="refresh-outline" color={walletBlue} onPress={onRefresh} />}
       </View>
       {seller && <View style={styles.panel}>
         <Text style={styles.title} accessibilityRole="header">Quick Actions</Text>
@@ -234,7 +272,7 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
         <Text style={styles.muted}>Withdrawals are processed after admin approval. Rejected requests return to your wallet.</Text>
         <DataRow title="Wallet support" icon="help-circle-outline" onPress={() => onNavigate("support")} />
       </View>}
-      <Button title="Refresh wallet" outline icon="refresh-outline" onPress={onRefresh} />
+      {seller && <Button title="Refresh wallet" outline icon="refresh-outline" onPress={onRefresh} />}
       {seller && <Modal visible={withdrawOpen} transparent animationType="fade" onRequestClose={() => setWithdrawOpen(false)}>
         <View style={styles.overlay}>
           <ScrollView style={styles.dialog} contentContainerStyle={styles.dialogContent} keyboardShouldPersistTaps="handled">
@@ -250,6 +288,28 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
 }
 
 const styles = StyleSheet.create({
+  resellerBalance: {
+    backgroundColor: "#352287",
+    ...sellerGradient("#2b225f, #4932a4 55%, #6630a0"),
+    borderRadius: 20,
+    padding: 17,
+    gap: 12,
+  },
+  resellerHeading: { flexDirection: "row", alignItems: "center", gap: 9 },
+  resellerLabel: { flex: 1 },
+  resellerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  balanceIcon: { backgroundColor: "#ffffff26" },
+  balanceCaption: { color: "#f3eaff" },
+  withdrawIcon: { backgroundColor: "#ead9ff" },
+  activityIcon: { backgroundColor: "#dbe9ff" },
+  creditedRow: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#ffffff20", padding: 11, borderRadius: 10 },
+  creditedValue: { color: "#fff", fontWeight: "800", textAlign: "right", flexShrink: 1 },
+  resellerWithdrawal: { backgroundColor: "#f7efff", borderColor: "#e7d4fa" },
+  resellerActivity: { backgroundColor: "#edf5ff", borderColor: "#d4e5fa" },
+  resellerActivityTitle: { color: walletBlue, flexShrink: 1 },
+  resellerEmpty: { padding: 16, gap: 6, alignItems: "center", backgroundColor: "#f8fbff", borderRadius: 12 },
+  resellerEmptyTitle: { color: walletBlue, fontWeight: "800", textAlign: "center" },
+  resellerEmptyText: { textAlign: "center" },
   activityHeader: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: 8 },
   activityLink: { minHeight: 44, justifyContent: "center" },
   stack: { gap: 13 },
@@ -276,7 +336,6 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0008", padding: 18 },
   dialog: { flexGrow: 0, width: "100%", maxWidth: 460, maxHeight: "90%", backgroundColor: colors.surface, borderRadius: 16 },
   dialogContent: { padding: 18, gap: 12 },
-  balance: { backgroundColor: colors.primary, borderRadius: 18, padding: 20, minHeight: 140, justifyContent: "center", gap: 5 },
   balanceLabel: { fontSize: 13, fontWeight: "700" },
   balanceValue: { color: "white", fontSize: 31, fontWeight: "900" },
   balanceNote: { fontSize: 12, marginTop: 4 },

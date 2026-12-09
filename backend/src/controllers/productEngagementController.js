@@ -15,7 +15,10 @@ const getPage = (value) => Math.min(100000, Math.max(1, Number.parseInt(value, 1
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
 });
-const engagementDay = () => dayFormatter.format(new Date());
+const engagementDay = () => {
+  const parts = Object.fromEntries(dayFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
 const dateValue = (day) => {
   if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return NaN;
   const date = new Date(`${day}T00:00:00Z`);
@@ -49,14 +52,18 @@ const hasDashboardAccess = (req) => Boolean(req.seller || ["Super Admin", "Analy
 const productScope = (req) => req.seller ? { seller: req.seller._id } : {};
 
 const activeCartItems = { status: "active", customer: { $type: "objectId" }, "items.quantity": { $gt: 0 } };
-const cartCustomers = [
-  { $group: { _id: "$customer" } },
+const cartCustomerLookup = [
   { $lookup: {
     from: Customer.collection.name, localField: "_id", foreignField: "_id",
-    pipeline: [{ $project: { email: 1, phone: 1 } }],
     as: "contact"
   } },
   { $unwind: "$contact" }
+];
+
+const cartTotals = [
+  { $group: { _id: "$customer", units: { $sum: "$items.quantity" } } },
+  ...cartCustomerLookup,
+  { $group: { _id: null, cartUsers: { $sum: 1 }, cartUnits: { $sum: "$units" } } }
 ];
 
 const engagementStages = [
@@ -69,8 +76,7 @@ const engagementStages = [
       { $match: activeCartItems },
       { $unwind: "$items" },
       { $match: { "items.quantity": { $gt: 0 }, $expr: { $eq: ["$items.product", "$$productId"] } } },
-      ...cartCustomers,
-      { $count: "count" }
+      ...cartTotals
     ],
     as: "carts"
   } },
@@ -78,7 +84,8 @@ const engagementStages = [
     name: 1, sku: 1,
     impressions: { $ifNull: [{ $first: "$engagement.impressions" }, 0] },
     clicks: { $ifNull: [{ $first: "$engagement.clicks" }, 0] },
-    cartUsers: { $ifNull: [{ $first: "$carts.count" }, 0] }
+    cartUsers: { $ifNull: [{ $first: "$carts.cartUsers" }, 0] },
+    cartUnits: { $ifNull: [{ $first: "$carts.cartUnits" }, 0] }
   } }
 ];
 
@@ -87,6 +94,9 @@ export const getProductEngagement = asyncHandler(async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const page = getPage(req.query.page);
   const sort = metrics.includes(req.query.sort) ? req.query.sort : "impressions";
+  const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+  const search = query && new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+  const productFilter = { ...productScope(req), ...(search && { $or: [{ name: search }, { sku: search }] }) };
   const rankings = Object.fromEntries(metrics.map(metric => [metric, [
     { $match: { [metric]: { $gt: 0 } } },
     { $sort: { [metric]: -1, _id: 1 } },
@@ -94,7 +104,7 @@ export const getProductEngagement = asyncHandler(async (req, res) => {
   ]]));
 
   const [result] = await Product.aggregate([
-    { $match: productScope(req) },
+    { $match: productFilter },
     ...engagementStages,
     { $facet: {
       ...rankings,
@@ -119,17 +129,17 @@ export const getProductCartContacts = asyncHandler(async (req, res) => {
   const page = getPage(req.query.page);
   const [result] = await Cart.aggregate([
     { $match: {
-      status: "active",
-      customer: { $type: "objectId" },
+      ...activeCartItems,
       items: { $elemMatch: { product: product._id, quantity: { $gt: 0 } } }
     } },
-    ...cartCustomers,
+    { $group: { _id: "$customer" } },
+    ...cartCustomerLookup,
     { $facet: {
       items: [
         { $sort: { _id: 1 } },
         { $skip: (page - 1) * pageSize },
         { $limit: pageSize },
-        { $replaceWith: "$contact" }
+        { $project: { _id: "$contact._id", name: "$contact.name", email: "$contact.email", phone: "$contact.phone" } }
       ],
       total: [{ $count: "count" }]
     } }
@@ -179,7 +189,7 @@ export const getDailyProductEngagement = asyncHandler(async (req, res) => {
   if (!product || (req.reseller && !await sellerAvailable(product))) return res.sendStatus(404);
   res.set("Cache-Control", "private, no-store");
 
-  const [[counts], orderDays] = await Promise.all([
+  const [[counts], orderDays, [cart]] = await Promise.all([
     ProductEngagement.aggregate([
       { $match: { _id: product._id } },
       { $project: {
@@ -199,6 +209,13 @@ export const getDailyProductEngagement = asyncHandler(async (req, res) => {
         _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Kolkata" } },
         orders: { $sum: 1 }
       } }
+    ]),
+    Cart.aggregate([
+      { $match: { ...activeCartItems, items: { $elemMatch: { product: product._id, quantity: { $gt: 0 } } } } },
+      { $unwind: "$items" },
+      { $match: { "items.product": product._id, "items.quantity": { $gt: 0 } } },
+      ...cartTotals,
+      { $project: { _id: 0, cartUsers: 1, cartUnits: 1 } }
     ])
   ]);
   const byDate = new Map((counts?.daily || []).map(({ k, v }) => [
@@ -215,7 +232,7 @@ export const getDailyProductEngagement = asyncHandler(async (req, res) => {
     clicks: sum.clicks + day.clicks,
     orders: sum.orders + day.orders
   }), { impressions: 0, clicks: 0, orders: 0 });
-  res.json({ from, to, totals, days });
+  res.json({ from, to, totals, days, cart: cart || { cartUsers: 0, cartUnits: 0 } });
 });
 
 export const getProductOrders = asyncHandler(async (req, res) => {

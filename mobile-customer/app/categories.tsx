@@ -44,7 +44,7 @@ export default function Categories() {
   const cardWidth = gridCardWidth(availableWidth - gutter * 2, columns, gap);
 
   return (
-    <Screen title="Categories" back style={s.screen} loading={initialLoading}>
+    <Screen title="Categories" back loading={initialLoading}>
       <FlatList
         key={columns}
         data={categoryCatalog.roots}
@@ -91,7 +91,6 @@ export default function Categories() {
 }
 
 const s = StyleSheet.create({
-  screen: {backgroundColor: '#f7f2ee'},
   list: {padding: gutter, paddingBottom: 32, gap},
   row: {gap},
   loading: {marginTop: 24},

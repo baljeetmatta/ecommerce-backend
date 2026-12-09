@@ -9,7 +9,7 @@ import { useState, useEffect, useRef } from "react";
 import { api, resellerAuthStore } from "../services/api.js";
 import { resellerViewFromHash, resellerLocationRoute, resellerRoutes, strongPasswordPattern } from "../components/reseller/portalUtils.js";
 import { Home, ShoppingBag, Share2, ShoppingCart, RotateCcw, PackageCheck, WalletCards, Gift, TrendingUp, Tag, Heart, BarChart3, Bell, CircleHelp, User, Settings, IndianRupee, Megaphone, FileCheck2 } from "lucide-react";
-import {  } from "../styles/reseller-dashboard.css";
+import "../styles/reseller-dashboard.css";
 import ResellerQuickRegistration from "../components/reseller/ResellerQuickRegistration.jsx";
 import ResellerLogin from "../components/reseller/ResellerLogin.jsx";
 import ResellerSidebar from "../components/reseller/ResellerSidebar.jsx";
@@ -22,7 +22,9 @@ import ResellerOrders from "../components/reseller/ResellerOrders.jsx";
 import ResellerInsights from "../components/reseller/ResellerInsights.jsx";
 import ResellerSupport from "../components/reseller/ResellerSupport.jsx";
 import ResellerExtras from "../components/reseller/ResellerExtras.jsx";
-import ResellerWalletPage from "../components/reseller/ResellerWalletPage.jsx";
+import ResellerEarningsPage from "../components/reseller/ResellerEarningsPage.jsx";
+import SellerWalletRepayment from "../components/SellerWalletRepayment.jsx";
+import { readPayuReturn } from "../utils/payuCheckout.js";
 import ResellerPayoutPage from "../components/reseller/ResellerPayoutPage.jsx";
 import ResellerBankProfile from "../components/reseller/ResellerBankProfile.jsx";
 import ResellerKyc from "../components/reseller/ResellerKyc.jsx";
@@ -53,6 +55,7 @@ export default function ResellerPortal({ onBack, announcementContent, settings =
   const [products, setProducts] = useState([]);
   const [links, setLinks] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [legacyWalletReturn] = useState(() => Boolean(readPayuReturn()));
   const [wallet, setWallet] = useState({ balance: 0, totalCredited: 0, transactions: [], bankDetails: null });
   const [withdrawals, setWithdrawals] = useState([]);
   const [margins, setMargins] = useState({});
@@ -251,7 +254,10 @@ export default function ResellerPortal({ onBack, announcementContent, settings =
         {view === "password" && <ChangePasswordForm onSave={api.changeResellerPassword} />}
         {view === "support" && <ResellerSupport />}
         {["referrals", "offers", "wishlist", "notifications", "settings", "marketing"].includes(view) && <ResellerExtras key={`${account._id}-${view}`} view={view} account={account} products={products} orders={orders} withdrawals={withdrawals} links={links} navigate={setView} onSelect={selectMarginProduct} copy={copy} />}
-        {view === "earnings" && <ResellerWalletPage wallet={wallet} onPaid={load} />}
+        {view === "earnings" && <>
+          <ResellerEarningsPage wallet={wallet} orders={orders} />
+          {legacyWalletReturn && <SellerWalletRepayment role="reseller" wallet={wallet} onPaid={load} hideTrigger />}
+        </>}
         {view === "payouts" && <ResellerPayoutPage wallet={wallet} withdrawals={withdrawals} onChanged={load} setStatus={setStatus} onProfile={() => setView("profile")} />}
         {view === "profile" && <ProfileSettings role="reseller"><ResellerBankProfile account={account} onSaved={(updated) => { setAccount(updated); load(); }} setStatus={setStatus} /></ProfileSettings>}
         {view === "kyc" && <ResellerKyc account={account} onSaved={(updated) => { setAccount(updated); load(); }} setStatus={setStatus} />}

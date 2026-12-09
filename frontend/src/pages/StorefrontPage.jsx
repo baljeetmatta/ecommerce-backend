@@ -223,6 +223,14 @@ const loadRazorpayCheckout = () => new Promise((resolve, reject) => {
   document.head.appendChild(script);
 });
 
+const SHOP_SELLER_ID = "shop";
+
+function matchesSeller(product, sellerId) {
+  if (sellerId === SHOP_SELLER_ID) return !product.seller;
+  return String(product.seller?._id || product.seller || "") === sellerId
+    || String(product.seller?.sellerNumber || "") === sellerId;
+}
+
 export default function StorefrontPage({ products, featuredProducts, categories, banner, heroItems = [], contentSections = [], productBanners = [], productBannerColumns = 2, firstOrderDiscount = null, blogPosts = [], settings = {}, paymentMethods = [], shippingRules = [], storefrontLoading = false, storefrontError = "", onReloadStorefront, onAdminLogin }) {
   const [route, setRoute] = useState(currentStorefrontRoute);
   const resellerCode = route.startsWith("#/resell/") ? decodeURIComponent(route.replace("#/resell/", "")) : "";
@@ -262,6 +270,8 @@ export default function StorefrontPage({ products, featuredProducts, categories,
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState(loadStoredCart);
   const [cartSyncReady, setCartSyncReady] = useState(false);
+  const cartSaveQueue = useRef(Promise.resolve());
+  const cartSaveRevision = useRef(0);
   const [cartSyncStatus, setCartSyncStatus] = useState("idle");
   const [savedItems, setSavedItems] = useState(() => {
     try {
@@ -397,7 +407,7 @@ export default function StorefrontPage({ products, featuredProducts, categories,
 
   useEffect(() => {
     const id = route.startsWith("#/sellers/") ? decodeURIComponent(route.replace("#/sellers/", "")) : "";
-    if (!id || sellerStores[id]) return undefined;
+    if (!id || id === SHOP_SELLER_ID || sellerStores[id]) return undefined;
     let current = true;
     api.sellerStore(id)
       .then((seller) => { if (current) setSellerStores((stores) => ({ ...stores, [id]: seller })); })
@@ -465,13 +475,22 @@ export default function StorefrontPage({ products, featuredProducts, categories,
 
   useEffect(() => {
     if (!customer || !cartSyncReady) return undefined;
-    const timer = window.setTimeout(() => {
-      api.saveCustomerCart(cart.map((item) => ({ productId: item.product._id, variantSku: item.variant?.sku, quantity: item.quantity }))).catch((error) => {
-        setCartMessage(error.message || "Your cart could not be saved.");
-        showToast(error.message || "Your cart could not be saved.", "error");
-      });
-    }, 350);
-    return () => window.clearTimeout(timer);
+    const token = customerAuthStore.token;
+    const revision = ++cartSaveRevision.current;
+    let current = true;
+    const items = cart.map((item) => ({ productId: item.product._id, variantSku: item.variant?.sku, quantity: item.quantity }));
+    cartSaveQueue.current = cartSaveQueue.current.then(async () => {
+      if (revision !== cartSaveRevision.current || token !== customerAuthStore.token) return;
+      try {
+        await api.saveCustomerCart(items);
+      } catch (error) {
+        if (!current || token !== customerAuthStore.token) return;
+        const message = error.message || "Your cart could not be saved.";
+        setCartMessage(message);
+        showToast(message, "error");
+      }
+    });
+    return () => { current = false; };
   }, [cart, customer?.id, cartSyncReady]);
 
   useEffect(() => {
@@ -615,6 +634,10 @@ export default function StorefrontPage({ products, featuredProducts, categories,
   const routedProduct = routedProductData && routedAttribution ? { ...routedProductData, offerPrice: routedAttribution.customerPrice, price: Math.max(Number(routedProductData.price || 0), Number(routedAttribution.customerPrice)), variants: (routedProductData.variants || []).map((variant) => ({ ...variant, price: routedAttribution.customerPrice })) } : routedProductData;
   const isProductsRoute = route.startsWith("#/products");
   const isProductRoute = Boolean(productId);
+  const viewedProductId = routedProductData?._id;
+  useEffect(() => {
+    if (viewedProductId) recordProductClick(viewedProductId);
+  }, [viewedProductId]);
   const isResellRoute = Boolean(resellerCode);
   const isCheckoutRoute = route.split("?")[0] === "#/checkout";
   const isWishlistRoute = route.split("?")[0] === "#/wishlist";
@@ -640,7 +663,7 @@ export default function StorefrontPage({ products, featuredProducts, categories,
   const categoryId = (product) => String(product?.category?._id || product?.category || "");
   const categoryRoot = (product) => String(rootCategoryFor(product?.category)?._id || product?.category?.parent?._id || product?.category?.parent || categoryId(product));
   const sellerReels = reelSellerId
-    ? reelCandidates.filter((product) => String(product.seller?._id || product.seller || "") === reelSellerId)
+    ? reelCandidates.filter((product) => matchesSeller(product, reelSellerId))
     : reelCategoryId ? reelCandidates.filter((product) => categoryId(product) === reelCategoryId || categoryRoot(product) === reelCategoryId) : reelCandidates;
   const newestReels = [...sellerReels].sort((a, b) => new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0));
   const reelAnchor = savedReelAnchor || reelSeed || newestReels[0];
@@ -655,9 +678,20 @@ export default function StorefrontPage({ products, featuredProducts, categories,
   })();
   const sellerId = route.startsWith("#/sellers/") ? decodeURIComponent(route.replace("#/sellers/", "")) : "";
   const isSellerRoute = Boolean(sellerId);
-  const sellerProducts = storefrontProducts.filter((product) => String(product.seller?._id || product.seller || "") === sellerId || String(product.seller?.sellerNumber || "") === sellerId);
-  const sellerPageReels = reelCandidates.filter((product) => String(product.seller?._id || product.seller || "") === sellerId || String(product.seller?.sellerNumber || "") === sellerId);
-  const routedSeller = sellerStores[sellerId] || sellerProducts[0]?.seller;
+  const isShopSeller = sellerId === SHOP_SELLER_ID;
+  const shopSeller = {
+    _id: SHOP_SELLER_ID,
+    companyName: settings.shopName || "HRSBasket",
+    profileImage: settings.logoUrl,
+    address: settings.contactDetails?.address || settings.address,
+    city: settings.contactDetails?.city,
+    state: settings.contactDetails?.state,
+    email: settings.contactDetails?.email || settings.email,
+    mobile: settings.contactDetails?.mobile || settings.contactDetails?.phone || settings.phone
+  };
+  const sellerProducts = storefrontProducts.filter((product) => matchesSeller(product, sellerId));
+  const sellerPageReels = reelCandidates.filter((product) => matchesSeller(product, sellerId));
+  const routedSeller = isShopSeller ? shopSeller : sellerStores[sellerId] || sellerProducts[0]?.seller;
   const sellerCategoryCounts = new Map();
   sellerProducts.forEach((product) => {
     const id = String(rootCategoryFor(product.category)?._id || "");
@@ -733,13 +767,17 @@ export default function StorefrontPage({ products, featuredProducts, categories,
     return returnRoute;
   };
   const openProduct = (product) => {
-    recordProductClick(product._id);
     navigate(`#/product/${encodeURIComponent(product._id)}`);
   };
   const openProductFromReel = (product, position) => {
     const returnRoute = saveReelPosition(product, position);
     openProduct(product);
     window.history.replaceState({ ...window.history.state, productReturnRoute: returnRoute, reelReturnRoute: returnRoute }, "", window.location.href);
+  };
+  const openSellerFromReel = (seller) => {
+    const id = seller?._id || seller?.sellerNumber || (typeof seller === "string" ? seller : SHOP_SELLER_ID);
+    setSellerCategory("all");
+    navigate(`#/sellers/${encodeURIComponent(id)}`);
   };
   const returnFromReelPage = (fallbackRoute) => navigate(window.history.state?.reelReturnRoute || fallbackRoute);
 
@@ -945,11 +983,11 @@ export default function StorefrontPage({ products, featuredProducts, categories,
     <div className="storefront" style={{ "--mobile-product-grid-size": settings.mobileProductGridSize || 2 }}>
       <MobileBottomNav label="Storefront" items={[
         { id: "#/", label: "Home", icon: "home", current: route === "#/" },
-        { id: "#/products", label: "Products", icon: "products", current: isProductsRoute || isProductRoute },
-        { id: "#/cart", label: "Cart", icon: "cart", badge: cartCount, current: isCartRoute || isCheckoutRoute },
-        { id: "#/reels", label: "Reels", icon: "reels", hot: true, current: isReelsRoute },
-        { id: "more", label: "More", icon: "more", current: mobileMenuOpen || isAccountRoute }
-      ]} onSelect={(id) => id === "more" ? setMobileMenuOpen((open) => !open) : navigate(id)} />
+        { id: "#/products", label: "Shop", icon: "categories", current: isProductsRoute || isProductRoute },
+        { id: "#/reels", label: "Reels", icon: "reels", current: isReelsRoute },
+        { id: "#/cart", label: "Cart", icon: "products", badge: cartCount, current: isCartRoute || isCheckoutRoute },
+        { id: "#/account", label: "Account", icon: "account", current: isAccountRoute }
+      ]} onSelect={navigate} />
       <header className={`shopHeader marketplaceHeader${settings.stickyHeader === true ? " isSticky" : ""}`}>
         <nav className="marketplaceUtility" aria-label="Top menu">
           <div className="headerAnnouncements"><DashboardAnnouncements announcements={settings.announcements} audience="customer" show="text" compact autoOpenMedia={false} /></div>
@@ -1157,8 +1195,8 @@ export default function StorefrontPage({ products, featuredProducts, categories,
           />
         )}
 
-        {!componentLoading && isReelsRoute && reelSellerId && !reelSeedId && <SellerReelsGallery products={newestReels} seller={newestReels[0]?.seller} loading={storefrontLoading} error={storefrontError} onRetry={onReloadStorefront} onOpen={(product) => navigate(`#/reels?seller=${encodeURIComponent(reelSellerId)}&product=${encodeURIComponent(product._id)}`)} onBack={() => navigate("#/reels")} />}
-        {!componentLoading && isReelsRoute && (!reelSellerId || reelSeedId) && <ReelsViewer products={reelProducts} initialIndex={isReelResume ? reelResumePosition : 0} initialProductId={isReelResume ? reelSeedId : ""} sellerScoped={Boolean(reelSellerId)} loading={storefrontLoading} error={storefrontError} onRetry={onReloadStorefront} customer={customer} onRequireLogin={() => openCustomerAuth()} onPositionChange={saveReelPosition} onProduct={openProductFromReel} onCategory={(category) => navigate(category ? `#/reels?category=${encodeURIComponent(category._id)}` : "#/reels")} onSeller={(seller) => navigate(`#/sellers/${encodeURIComponent(seller._id || seller)}`)} onBuy={(product) => buyNow(product)} onBack={() => navigate(reelSellerId ? `#/reels?seller=${encodeURIComponent(reelSellerId)}` : "#/products")} />}
+        {!componentLoading && isReelsRoute && reelSellerId && !reelSeedId && <SellerReelsGallery products={newestReels} seller={reelSellerId === SHOP_SELLER_ID ? shopSeller : newestReels[0]?.seller} loading={storefrontLoading} error={storefrontError} onRetry={onReloadStorefront} onOpen={(product) => navigate(`#/reels?seller=${encodeURIComponent(reelSellerId)}&product=${encodeURIComponent(product._id)}`)} onBack={() => navigate("#/reels")} />}
+        {!componentLoading && isReelsRoute && (!reelSellerId || reelSeedId) && <ReelsViewer products={reelProducts} initialIndex={isReelResume ? reelResumePosition : 0} initialProductId={isReelResume ? reelSeedId : ""} sellerScoped={Boolean(reelSellerId)} loading={storefrontLoading} error={storefrontError} onRetry={onReloadStorefront} customer={customer} onRequireLogin={() => openCustomerAuth()} onPositionChange={saveReelPosition} onProduct={openProductFromReel} onCategory={(category) => navigate(category ? `#/reels?category=${encodeURIComponent(category._id)}` : "#/reels")} onSeller={openSellerFromReel} onBuy={(product) => buyNow(product)} onBack={() => navigate(reelSellerId ? `#/reels?seller=${encodeURIComponent(reelSellerId)}` : "#/products")} />}
         {!componentLoading && isContactRoute && <ContactPage details={{ address: settings.contactDetails?.address || settings.address, state: settings.contactDetails?.state, city: settings.contactDetails?.city, pincode: settings.contactDetails?.pincode, email: settings.contactDetails?.email || settings.email, mobile: settings.contactDetails?.mobile, phone: settings.contactDetails?.phone || settings.phone, googleMapUrl: settings.contactDetails?.googleMapUrl }} customer={customer} />}
         {!componentLoading && isCustomPageRoute && <section className="shopSection customPage"><button className="shopLinkButton backButton" type="button" onClick={() => navigate("#/")}>Back to home</button>{customPage ? <><span className="eyebrow">Information</span><h1>{customPage.title}</h1><div className="customPageContent" dangerouslySetInnerHTML={{ __html: customPage.content }} /></> : <><h1>Page not found</h1><p>This page is unavailable.</p></>}</section>}
 
@@ -1233,12 +1271,12 @@ export default function StorefrontPage({ products, featuredProducts, categories,
           </section>
         )}
 
-        {!componentLoading && isSellerRoute && <section className="shopSection sellerStorefront"><button className="shopLinkButton backButton" type="button" onClick={() => returnFromReelPage("#/products")}>{window.history.state?.reelReturnRoute ? "Back to Reel" : "Back to Products"}</button><div className="sellerStorefrontHeader">{routedSeller?.profileImage ? <img className="sellerStorefrontAvatar" src={routedSeller.profileImage} alt="" /> : <Store size={38} />}<div><span className="eyebrow">Seller storefront</span><h2>{routedSeller?.businessName || routedSeller?.companyName || "Seller products"}</h2><p>{[routedSeller?.city, routedSeller?.state].filter(Boolean).join(", ") || "Verified marketplace seller"}</p>{routedSeller?.sellerNumber && <small>Seller ID: {routedSeller.sellerNumber}</small>}{routedSeller?.createdAt && <small>Registered with us since {new Date(routedSeller.createdAt).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</small>}</div><strong>{sellerProducts.length} approved product{sellerProducts.length === 1 ? "" : "s"}</strong></div><SellerStoreRating sellerId={routedSeller?._id || sellerId} /><div className="sellerContentHeading"><div><span className="eyebrow">Watch this seller</span><h3>Reels ({sellerPageReels.length})</h3></div></div>{sellerPageReels.length ? <div className="sellerReelsGrid sellerStoreReelsGrid">{sellerPageReels.map((product) => <button key={product._id} type="button" onClick={() => navigate(`#/reels?seller=${encodeURIComponent(routedSeller?._id || sellerId)}&product=${encodeURIComponent(product._id)}`)} aria-label={`Watch ${product.name}`}>{reelProductImage(product) ? <img src={reelProductImage(product)} alt="" /> : <video src={`${productReelUrl(product)}#t=0.1`} muted playsInline preload="metadata" />}<span><Video size={18} /><strong>{product.name}</strong></span></button>)}</div> : <p>No active reels from this seller yet.</p>}<div className="sellerContentHeading"><div><span className="eyebrow">Shop this seller</span><h3>Products ({sellerProducts.length})</h3></div></div>{sellerCategories.length > 0 && <nav className="sellerStoreCategories" aria-label="Store categories"><button type="button" className={sellerCategory === "all" ? "active" : ""} onClick={() => setSellerCategory("all")}>All Products <span>{sellerProducts.length}</span></button>{sellerCategories.map((category) => { const id = String(category?._id || category); return <button type="button" className={sellerCategory === id ? "active" : ""} key={id} onClick={() => setSellerCategory(id)}>{category?.name || "Category"}<span>{sellerCategoryCounts.get(id)}</span></button>; })}</nav>}<div className="productGrid" style={{ "--product-grid-size": settings.productGridSize || 3 }}>{visibleSellerProducts.map((product) => <ProductCard product={product} key={product._id} onView={openProduct} onAdd={addToCart} onBuy={buyNow} onSave={toggleSavedItem} saved={savedItems.some((item) => item._id === product._id)} />)}{!visibleSellerProducts.length && <p>No active products are available in this category.</p>}</div></section>}
+        {!componentLoading && isSellerRoute && <section className="shopSection sellerStorefront"><button className="shopLinkButton backButton" type="button" onClick={() => returnFromReelPage("#/products")}>{window.history.state?.reelReturnRoute ? "Back to Reel" : "Back to Products"}</button><div className="sellerStorefrontHeader">{routedSeller?.profileImage ? <img className="sellerStorefrontAvatar" src={routedSeller.profileImage} alt="" /> : <Store size={38} />}<div><span className="eyebrow">Seller storefront</span><h2>{routedSeller?.businessName || routedSeller?.companyName || "Seller products"}</h2><p>{[routedSeller?.address, routedSeller?.city, routedSeller?.state].filter(Boolean).join(", ") || "Verified marketplace seller"}</p>{routedSeller?.sellerNumber && <small>Seller ID: {routedSeller.sellerNumber}</small>}{routedSeller?.createdAt && <small>Registered with us since {new Date(routedSeller.createdAt).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</small>}{routedSeller?.email && <small><a href={`mailto:${routedSeller.email}`}>{routedSeller.email}</a></small>}{routedSeller?.mobile && <small><a href={`tel:${routedSeller.mobile.replace(/[^\d+]/g, "")}`}>{routedSeller.mobile}</a></small>}</div><strong>{sellerProducts.length} approved product{sellerProducts.length === 1 ? "" : "s"}</strong></div>{!isShopSeller && <SellerStoreRating sellerId={routedSeller?._id || sellerId} />}<div className="sellerContentHeading"><div><span className="eyebrow">Watch this seller</span><h3>Reels ({sellerPageReels.length})</h3></div></div>{sellerPageReels.length ? <div className="sellerReelsGrid sellerStoreReelsGrid">{sellerPageReels.map((product) => <button key={product._id} type="button" onClick={() => navigate(`#/reels?seller=${encodeURIComponent(routedSeller?._id || sellerId)}&product=${encodeURIComponent(product._id)}`)} aria-label={`Watch ${product.name}`}>{reelProductImage(product) ? <img src={reelProductImage(product)} alt="" /> : <video src={`${productReelUrl(product)}#t=0.1`} muted playsInline preload="metadata" />}<span><Video size={18} /><strong>{product.name}</strong></span></button>)}</div> : <p>No active reels from this seller yet.</p>}<div className="sellerContentHeading"><div><span className="eyebrow">Shop this seller</span><h3>Products ({sellerProducts.length})</h3></div></div>{sellerCategories.length > 0 && <nav className="sellerStoreCategories" aria-label="Store categories"><button type="button" className={sellerCategory === "all" ? "active" : ""} onClick={() => setSellerCategory("all")}>All Products <span>{sellerProducts.length}</span></button>{sellerCategories.map((category) => { const id = String(category?._id || category); return <button type="button" className={sellerCategory === id ? "active" : ""} key={id} onClick={() => setSellerCategory(id)}>{category?.name || "Category"}<span>{sellerCategoryCounts.get(id)}</span></button>; })}</nav>}<div className="productGrid" style={{ "--product-grid-size": settings.productGridSize || 3 }}>{visibleSellerProducts.map((product) => <ProductCard product={product} key={product._id} onView={openProduct} onAdd={addToCart} onBuy={buyNow} onSave={toggleSavedItem} saved={savedItems.some((item) => item._id === product._id)} />)}{!visibleSellerProducts.length && <p>No active products are available in this category.</p>}</div></section>}
 
         {!componentLoading && isAccountRoute && customer && <CustomerDashboard customer={customer} setCustomer={setCustomer} onLogout={logoutCustomer} settings={settings} pageMode onClose={() => navigate("#/")} />}
         {!componentLoading && isAccountRoute && !customer && <section className="shopSection accountLoginRequired"><UserRound size={40} /><h2>Sign in to view your account</h2><p>Access your orders, profile, and saved addresses.</p><button className="heroPrimary" type="button" onClick={() => openCustomerAuth()}>Login or Create Account</button></section>}
 
-        {!componentLoading && <ShopBenefits items={settings.benefitItems} />}
+        {!componentLoading && !isReelsRoute && <ShopBenefits items={settings.benefitItems} />}
       </main>
 
       <ShopFooter settings={settings} paymentMethods={paymentMethods} onNavigate={url => navigate(url.startsWith("#/") ? url : `#${url}`)} />
@@ -1343,6 +1381,31 @@ function TemplateCategoryShowcase({ onNavigate }) {
 
 function CategoryImageShowcase({ section = {}, categories, onViewAll, onCategory }) {
   const displayedCategories = categories.filter((category) => String(category.imageUrl || "").trim());
+  const railRef = useRef(null);
+  const canAutoScroll = displayedCategories.length > 1;
+
+  useEffect(() => {
+    if (!canAutoScroll) return undefined;
+    const rail = railRef.current;
+    const hover = window.matchMedia("(any-hover: hover)");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const timer = window.setInterval(() => {
+      if (document.hidden || reducedMotion.matches || rail.querySelector(":focus-visible")) return;
+      if (hover.matches && rail.matches(":hover")) return;
+
+      const maxScroll = rail.scrollWidth - rail.clientWidth;
+      if (maxScroll <= 1) return;
+      if (rail.scrollLeft >= maxScroll - 1) {
+        rail.scrollTo({ left: 0, behavior: "instant" });
+        return;
+      }
+
+      const [first, second] = rail.children;
+      const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+      rail.scrollBy({ left: step, behavior: "smooth" });
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [canAutoScroll]);
 
   const categoryButton = (category, index) => (
     <button key={category._id} type="button" style={{ "--category-pastel": ["#fff0b5", "#ffe0ed", "#d7f3ff", "#ffdeeb", "#def4ce"][index % 5], "--category-label": ["#ffe34b", "#f77eb5", "#48c8f4", "#f482b5", "#9bdb79"][index % 5] }} onClick={() => onCategory(category)}>
@@ -1359,7 +1422,7 @@ function CategoryImageShowcase({ section = {}, categories, onViewAll, onCategory
         {section.subtitle && <p>{section.subtitle}</p>}
       </div>
       <button className="shopLinkButton categoryDirectoryLink" type="button" onClick={onViewAll}>View all categories</button>
-      <div className="categoryImageGrid categoryScrollRail">
+      <div className="categoryImageGrid categoryScrollRail" ref={railRef}>
         {displayedCategories.map(categoryButton)}
       </div>
     </section>
@@ -1524,6 +1587,10 @@ function ReelsViewer({ products, initialIndex = 0, initialProductId = "", seller
   useEffect(() => {
     if (activeProduct?._id) onPositionChange?.(activeProduct, activeIndex);
   }, [activeProduct?._id, activeIndex]);
+  const visibleReelId = !loading && !error ? activeProduct?._id : undefined;
+  useEffect(() => {
+    if (visibleReelId) api.recordProductEngagement("impressions", [visibleReelId]).catch(() => {});
+  }, [visibleReelId]);
   // Warm one upcoming reel as soon as the active video can play.
   const nextReelUrl = searchedProducts[activeIndex + 1] ? productReelUrl(searchedProducts[activeIndex + 1]) : "";
   useEffect(() => {
@@ -1599,6 +1666,7 @@ function ReelsViewer({ products, initialIndex = 0, initialProductId = "", seller
     viewPendingRef.current.add(id);
     api.recordReelView(id, reelVisitorId()).then(data => {
       viewRecordedAtRef.current.set(id, Date.now());
+      api.recordProductEngagement("impressions", [id]).catch(() => {});
       if (activeReelIdRef.current === id) setEngagement(current => ({ ...data, viewCount: Math.max(current.viewCount || 0, data.viewCount || 0) }));
     }).catch(() => {
       // Retry during playback after a temporary network failure.
@@ -1620,8 +1688,9 @@ function ReelsViewer({ products, initialIndex = 0, initialProductId = "", seller
     if (request) request.call(target);
   };
   const share = async () => { const url = `${window.location.origin}${window.location.pathname}#/reels?product=${encodeURIComponent(product._id)}`; try { if (navigator.share) await navigator.share({ title: product.name, text: product.shortDescription, url }); else { await navigator.clipboard.writeText(url); setShareMessage("Link copied"); window.setTimeout(() => setShareMessage(""), 2000); } } catch (_error) { /* Sharing was cancelled. */ } };
-  return <section className="reelsPage">
+  return <section className="reelsPage reelsPlayback">
     <div className="reelViewport" onTouchStart={(event) => setTouchStart(event.touches[0].clientY)} onTouchEnd={(event) => { if (touchStart == null) return; const distance = touchStart - event.changedTouches[0].clientY; if (Math.abs(distance) > 45) setActiveIndex((index) => distance > 0 ? Math.min(searchedProducts.length - 1, index + 1) : Math.max(0, index - 1)); setTouchStart(null); }}>
+      <button className="reelExit" type="button" aria-label="Close reels" onClick={onBack}><X size={22} /></button>
       <button className="reelSearchPop" type="button" aria-label="Search reels" onClick={() => setSearchOpen((open) => !open)}><Search size={21} /></button>
       {searchOpen && <div className="reelSearchBar open"><Search size={18} /><input autoFocus value={reelSearch} onChange={(event) => setReelSearch(event.target.value)} placeholder="Search category, seller or product" aria-label="Search reels" />{reelSearch && <button type="button" onClick={() => setReelSearch("")}>Clear</button>}<button type="button" onClick={() => setSearchOpen(false)} aria-label="Close search">×</button></div>}
       {productReelUrl(product) && !videoError
@@ -1636,13 +1705,15 @@ function ReelsViewer({ products, initialIndex = 0, initialProductId = "", seller
         <button type="button" disabled={downloading} onClick={downloadReel} aria-label="Download reel"><Download size={23} /><span>{downloading ? "Saving…" : "Download"}</span></button>
         <button type="button" title={`${engagement.viewCount || 0} views`} aria-label={`${engagement.viewCount || 0} views`}><Eye size={23} /><span>{engagement.viewCount || 0}</span></button>
         {productReelUrl(product) && !videoError && <button type="button" onClick={toggleSound} title={muted ? "Turn sound on" : "Turn sound off"} aria-label={muted ? "Turn sound on" : "Turn sound off"}>{muted ? <VolumeX size={23} /> : <Volume2 size={23} />}</button>}
-        {productReelUrl(product) && !videoError && <button type="button" onClick={openFullscreen} title="Full screen" aria-label="Full screen"><Maximize2 size={23} /></button>}
+        {productReelUrl(product) && !videoError && <button className="reelNativeFullscreen" type="button" onClick={openFullscreen} title="Full screen" aria-label="Full screen"><Maximize2 size={23} /></button>}
         <button className={engagement.liked ? "active" : ""} type="button" onClick={() => requireCustomer(async () => setEngagement(await api.toggleReelLike(product._id)))}><Heart size={23} fill={engagement.liked ? "currentColor" : "none"} /><span>{engagement.likeCount || "Like"}</span></button>
         <button type="button" onClick={share}><Share2 size={23} /><span>{shareMessage || "Share"}</span></button>
-        {product.seller && <button type="button" onClick={() => onSeller(product.seller)}><Store size={23} /><span>Seller</span></button>}
         {product.seller?.mobile && <a href={`tel:${String(product.seller.mobile).replace(/[^\d+]/g, "")}`} title="Call seller" aria-label="Call seller"><Phone size={23} /><span>Call</span></a>}
       </aside>
-      <div className="reelCounter">{activeIndex + 1} / {searchedProducts.length}</div>
+      <div className="reelTopRight">
+        <div className="reelCounter">{activeIndex + 1} / {searchedProducts.length}</div>
+        <button className="reelSellerShortcut" type="button" onClick={() => onSeller(product.seller)} aria-label="View seller page" title="View seller page"><Store size={22} aria-hidden="true" /></button>
+      </div>
       {sellerScoped && activeIndex === searchedProducts.length - 1 && <div className="reelEndMessage" role="status"><strong>You&apos;re all caught up</strong><span>You&apos;ve seen all reels from this seller.</span></div>}
       <div className="reelControls"><button type="button" aria-label="Previous reel" disabled={activeIndex === 0} onClick={() => setActiveIndex((index) => Math.max(0, index - 1))}>↑</button><button type="button" aria-label="Next reel" disabled={activeIndex === searchedProducts.length - 1} onClick={() => setActiveIndex((index) => Math.min(searchedProducts.length - 1, index + 1))}>↓</button></div>
     </div>

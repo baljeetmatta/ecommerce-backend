@@ -55,6 +55,23 @@ export const accessColors = {
   reseller: { deep: "#054a4b", gradient: "#053d46, #07615b 55%, #168579", ink: "#07695e", tint: "#dcf7ee", border: "#bfeadd" },
 };
 
+export const dashboardTones = {
+  blue: { ink: "#1747a2", accent: "#3266dc", tint: "#e9f0ff", border: "#cfddff" },
+  emerald: { ink: "#0c684a", accent: "#168d68", tint: "#e4f8ee", border: "#c3ecda" },
+  violet: { ink: "#5525a5", accent: "#7134cf", tint: "#f0e8ff", border: "#e4d3ff" },
+  teal: { ink: "#075b69", accent: "#087e8e", tint: "#e0f7fa", border: "#bcebf0" },
+  amber: { ink: "#854712", accent: "#b86715", tint: "#fff3df", border: "#f4ddba" },
+  red: { ink: "#a52b36", tint: "#ffe8e9" },
+  rose: { ink: "#9a3155", accent: "#bf426d", tint: "#fdeaf1", border: "#f5cfdf" },
+};
+
+export const taskTones = {
+  violet: { color: "#55249b", backgroundColor: "#eee5ff" },
+  blue: { color: "#244d93", backgroundColor: "#eaf2ff" },
+  amber: { color: "#754309", backgroundColor: "#fff2d7" },
+  rose: { color: "#922850", backgroundColor: "#fce8f1" },
+};
+
 export const PartnerTheme = createContext(colors);
 export const usePartnerTheme = () => useContext(PartnerTheme);
 export const radius = { sm: 10, md: 16, lg: 24 };

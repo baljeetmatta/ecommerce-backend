@@ -4,6 +4,7 @@
     "slug": "hrs-basket-seller",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/app-icon.png",
     "scheme": "hrsbasketseller",
     "userInterfaceStyle": "light",
     "plugins": [
@@ -14,7 +15,8 @@
     "android": {
       "package": "com.hrsbasket.seller",
       "adaptiveIcon": {
-        "backgroundColor": "#edf5ef"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
       }
     },
     "ios": {
@@ -24,6 +26,9 @@
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true
       }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     },
     "extra": {
       "apiUrl": "https://ebackend.hrsbasket.com/api",

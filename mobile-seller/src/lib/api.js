@@ -115,6 +115,14 @@ export const api = {
   orderActivity: role => request(role === "seller" ? "/sellers/order-activity" : "/resellers/order-activity"),
   dashboard: (role) => request(role === "seller" ? "/sellers/dashboard" : "/resellers/dashboard"),
   products: (role) => request(role === "seller" ? "/sellers/products" : "/resellers/products"),
+  productEngagement: (page, sort, q) => request(`/sellers/product-engagement?${new URLSearchParams({ page, sort, q })}`),
+  selectedProductEngagement: id => request(`/sellers/product-engagement/${encodeURIComponent(id)}`),
+  dailyProductEngagement: (role, id, range) => request(
+    `/${role === "seller" ? "sellers" : "resellers"}/product-engagement/${encodeURIComponent(id)}/daily?${new URLSearchParams(range)}`
+  ),
+  productEngagementDetails: (id, section, page) => request(
+    `/sellers/product-engagement/${encodeURIComponent(id)}/${section}?page=${page}`
+  ),
   orders: (role) => request(role === "seller" ? "/sellers/orders" : "/resellers/orders"),
   wallet: (role) => request(role === "seller" ? "/sellers/wallet" : "/resellers/wallet"),
   transactions: (role, filters = {}) => {

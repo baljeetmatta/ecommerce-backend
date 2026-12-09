@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import mongoose from "mongoose";
+import Cart from "../src/models/Cart.js";
 import Order from "../src/models/Order.js";
 import Product from "../src/models/Product.js";
 import ProductEngagement from "../src/models/ProductEngagement.js";
@@ -50,6 +51,25 @@ test("cart contacts enforce seller ownership before querying customer data", asy
     seller: { _id: sellerId }, params: { productId: String(productId) }
   });
   assert.equal(result.status, 404);
+});
+
+test("cart contacts expose only contact fields for customers with a matching positive-quantity item", async t => {
+  t.mock.method(Product, "findOne", () => ({ select: () => ({ lean: async () => ({ _id: productId }) }) }));
+  const contact = { _id: new mongoose.Types.ObjectId(), name: "Customer", email: "cart@example.test" };
+  t.mock.method(Cart, "aggregate", async pipeline => {
+    assert.equal(pipeline[0].$match.status, "active");
+    assert.deepEqual(pipeline[0].$match.items.$elemMatch, { product: productId, quantity: { $gt: 0 } });
+    assert.deepEqual(pipeline[1], { $group: { _id: "$customer" } });
+    assert.deepEqual(pipeline.at(-1).$facet.items.at(-1), {
+      $project: { _id: "$contact._id", name: "$contact.name", email: "$contact.email", phone: "$contact.phone" }
+    });
+    return [{ items: [contact], total: [{ count: 1 }] }];
+  });
+  const { data } = await invoke(getProductCartContacts, {
+    seller: { _id: sellerId }, params: { productId: String(productId) }, query: {}
+  });
+  assert.deepEqual(data.items, [contact]);
+  assert.equal(data.total, 1);
 });
 
 test("analysts can read analytics but cannot read cart contacts", async t => {
@@ -122,6 +142,13 @@ test("analysts cannot access product order details", async () => {
 });
 
 test("daily engagement aggregates inclusive date buckets for the seller's selected product", async t => {
+  t.mock.method(Cart, "aggregate", async pipeline => {
+    assert.equal(pipeline[0].$match.status, "active");
+    assert.deepEqual(pipeline[0].$match.items.$elemMatch, { product: productId, quantity: { $gt: 0 } });
+    assert.deepEqual(pipeline[2].$match, { "items.product": productId, "items.quantity": { $gt: 0 } });
+    assert.deepEqual(pipeline[3].$group, { _id: "$customer", units: { $sum: "$items.quantity" } });
+    return [{ cartUsers: 2, cartUnits: 5 }];
+  });
   t.mock.method(Product, "findOne", filter => {
     assert.deepEqual(filter, { _id: String(productId), seller: sellerId });
     return { select: () => ({ lean: async () => ({ _id: productId }) }) };
@@ -148,6 +175,7 @@ test("daily engagement aggregates inclusive date buckets for the seller's select
     seller: { _id: sellerId }, params: { productId: String(productId) }, query: { from: "2026-11-01", to: "2026-11-04" }
   });
   assert.deepEqual(result.data.totals, { impressions: 4, clicks: 3, orders: 3 });
+  assert.deepEqual(result.data.cart, { cartUsers: 2, cartUnits: 5 });
   assert.deepEqual(result.data.days, [
     { date: "2026-11-01", impressions: 4, clicks: 1, orders: 1 },
     { date: "2026-11-02", impressions: 0, clicks: 2, orders: 0 },
@@ -178,6 +206,7 @@ test("resellers can only request daily engagement for catalog-eligible products"
 });
 
 test("daily order counts for a reseller require the reseller's attribution", async t => {
+  t.mock.method(Cart, "aggregate", async () => []);
   t.mock.method(Product, "findOne", () => ({ select: () => ({ lean: async () => ({ _id: productId }) }) }));
   t.mock.method(ProductEngagement, "aggregate", async () => []);
   t.mock.method(Order, "aggregate", async pipeline => {
@@ -189,4 +218,5 @@ test("daily order counts for a reseller require the reseller's attribution", asy
     reseller: { _id: sellerId }, params: { productId: String(productId) }, query: { from: "2026-11-01", to: "2026-11-01" }
   });
   assert.deepEqual(result.data.days, [{ date: "2026-11-01", impressions: 0, clicks: 0, orders: 1 }]);
+  assert.deepEqual(result.data.cart, { cartUsers: 0, cartUnits: 0 });
 });

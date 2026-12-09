@@ -1,7 +1,7 @@
 export type Category = { _id: string; name: string; slug?: string; imageUrl?: string; isActive?: boolean; parent?: string | { _id: string; name?: string } | null; children?: Category[] };
 export type Variant = { sku?: string; name?: string; price?: number; stock?: number; backOrderAllowed?: boolean; attributes?: Record<string,string> };
 export type ProductSeller = { _id?: string; id?: string; name?: string; businessName?: string; companyName?: string; sellerNumber?: string; approvalStatus?: string };
-export type SellerStore = ProductSeller & { city?: string; state?: string; profileImage?: string; createdAt?: string; averageRating?: number; reviewCount?: number };
+export type SellerStore = ProductSeller & { city?: string; state?: string; profileImage?: string; createdAt?: string; averageRating?: number; reviewCount?: number; mobile?: string };
 export type Product = {
  _id: string; name: string; sku?: string; description?: string; detailedDescription?: string; shortDescription?: string;
  price: number; offerPrice?: number; gstRate?: number; priceIncludesTax?: boolean; mainImage?: string; imageVariants?: Record<string,string>;

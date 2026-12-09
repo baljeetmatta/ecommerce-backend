@@ -5,10 +5,11 @@ import { LinkHero } from "@/components/ShareLinkCard";
 import { Button, DataRow, EmptyState, Field, Notice } from "@/components/Ui";
 import { api, formatMoney, publicUrl, shareProductImage } from "@/lib/api";
 import { validateMargin } from "@/lib/business.mjs";
-import { colors, portalPanel, resellerColors } from "@/theme";
+import { colors, portalPanel } from "@/theme";
 import { SellingLinkCard } from "./LinksScreen";
 
 const defaultMargin = product => String(Math.min(100, Number(product?.resellerPricing?.maximumMargin || 0)));
+const catalogueBlue = "#2451a0";
 
 export default function MarginScreen({ products = [], links = [], initialProductId, initialLinkId, shareExisting, withAction, busy, onNavigate, scrollToTop }) {
   const [selectedId, setSelectedId] = useState(initialProductId);
@@ -61,14 +62,17 @@ export default function MarginScreen({ products = [], links = [], initialProduct
       ) : selected ? (
         <View style={styles.panel}>
           <Text style={styles.productName}>{selected.name}</Text>
-          <Text style={styles.detail}>Base price {formatMoney(base)} · Maximum margin {formatMoney(maximum)}</Text>
-          <Field label="Your margin (₹)" value={margin} onChangeText={setMargin} keyboardType="decimal-pad" editable={!busy} />
+          <View style={styles.priceDetails}>
+            <Text style={[styles.detail, styles.basePrice]}>Base price {formatMoney(base)}</Text>
+            <Text style={[styles.detail, styles.maximumMargin]}>Maximum margin {formatMoney(maximum)}</Text>
+          </View>
+          <Field label="Your margin (₹)" value={margin} onChangeText={setMargin} keyboardType="decimal-pad" editable={!busy} style={styles.marginField} />
           <View style={styles.priceBox}>
-            <Text style={styles.detail}>Customer pays</Text>
+            <Text style={[styles.detail, styles.priceLabel]}>Customer pays</Text>
             <Text style={styles.price}>{Number.isFinite(enteredMargin) ? formatMoney(base + enteredMargin) : "—"}</Text>
           </View>
-          <Button title="Generate selling link" icon="link-outline" loading={busy} onPress={generate} />
-          <Button title="Back to catalogue" outline disabled={busy} onPress={() => select(null)} />
+          <Button title="Generate selling link" icon="link-outline" color={colors.button} loading={busy} onPress={generate} />
+          <Button title="Back to catalogue" color={catalogueBlue} outline disabled={busy} onPress={() => select(null)} />
         </View>
       ) : (
         <View style={styles.panel}>
@@ -86,7 +90,12 @@ const styles = StyleSheet.create({
   stack: { gap: 14 },
   panel: { ...portalPanel, padding: 16, gap: 12 },
   productName: { color: colors.ink, fontSize: 18, fontWeight: "900" },
-  detail: { color: colors.muted, fontSize: 13 },
-  priceBox: { padding: 13, borderRadius: 12, backgroundColor: resellerColors.primarySoft, gap: 4 },
-  price: { color: resellerColors.primaryDark, fontSize: 24, fontWeight: "900" },
+  priceDetails: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  detail: { fontSize: 13, fontWeight: "700" },
+  basePrice: { color: catalogueBlue, backgroundColor: "#eaf2ff", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
+  maximumMargin: { color: colors.primaryDark, backgroundColor: colors.primarySoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
+  marginField: { backgroundColor: "#f7f4ff", borderRadius: 12, padding: 12 },
+  priceBox: { padding: 13, borderRadius: 12, backgroundColor: colors.pendingSoft, gap: 4 },
+  priceLabel: { color: colors.pending },
+  price: { color: "#653b09", fontSize: 24, fontWeight: "900" },
 });

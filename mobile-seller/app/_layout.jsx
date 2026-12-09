@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { TypographyReady } from "@/components/Typography";
+import { PartnerBrandProvider } from "@/components/PartnerBrand";
 import { colors } from "@/theme";
 
 const partnerFonts = {
@@ -25,7 +26,9 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <TypographyReady.Provider value={fontsLoaded}>
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}>
-          <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+          <PartnerBrandProvider>
+            <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+          </PartnerBrandProvider>
         </SafeAreaView>
       </TypographyReady.Provider>
     </SafeAreaProvider>

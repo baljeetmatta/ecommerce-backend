@@ -51,7 +51,7 @@ function OrderHistory() {
   return () => { request.current++; };
  }, [load]));
 
- return <Screen title="Order History" back style={s.screen} loading={loading && orders.length === 0}>
+ return <Screen title="Order History" back loading={loading && orders.length === 0}>
   <FlatList
    ref={list}
    data={orders}
@@ -166,7 +166,6 @@ function HistoryAction({ icon, label, onPress }: { icon: keyof typeof Ionicons.g
 }
 
 const s = StyleSheet.create({
- screen: { backgroundColor: '#fdfefd' },
  list: { width: '100%', maxWidth: 780, alignSelf: 'center', padding: 12, paddingTop: 20, paddingBottom: 40, gap: 14 },
  heading: { gap: 5, marginBottom: 8 },
  eyebrow: { color: '#873d24', fontWeight: '700', letterSpacing: 1.2, fontSize: 12 },

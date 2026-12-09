@@ -37,6 +37,23 @@ function Block({ title, rows }) {
   </View>;
 }
 
+function NetSettlement({ received, deductions, net }) {
+  return <View style={[styles.netCard, net < 0 && styles.netCardDebit]}>
+    <View style={styles.row}>
+      <Text style={styles.label}>Total Order Received</Text>
+      <Text style={styles.value}>{formatMoney(received)}</Text>
+    </View>
+    <View style={styles.row}>
+      <Text style={styles.label}>Total Deductions</Text>
+      <Text style={[styles.value, deductions < 0 ? styles.credit : styles.debit]}>{charge(deductions)}</Text>
+    </View>
+    <View style={styles.netTotal}>
+      <Text accessibilityRole="header" style={[styles.netLabel, net < 0 && styles.debit]}>Net Seller Settlement</Text>
+      <Text style={[styles.netAmount, net < 0 && styles.debit]}>{formatMoney(net)}</Text>
+    </View>
+  </View>;
+}
+
 export default function SettlementDetails({ order, item, settlement, sellerShippingMode, onClose }) {
   const thumbnail = orderItemThumbnail(item);
   const selfShipping = settlement.selfShipping ?? ((item.sellerShippingMode || item.seller?.shippingMode || sellerShippingMode) === "self");
@@ -104,9 +121,8 @@ export default function SettlementDetails({ order, item, settlement, sellerShipp
               chargeRow("Reverse Shipping / Return Pickup", returns), chargeRow("COD / RTO Shipping", codCharge), chargeRow("Total Shipping & Logistics", logistics),
             ]} />}
             {!!margin && <Block title="Reseller margin" rows={[chargeRow("Reseller margin", margin)]} />}
+            <NetSettlement received={received} deductions={deductions} net={net} />
             <Block title="Settlement Summary" rows={[
-              ["Total Order Received", formatMoney(received)], chargeRow("Total Deductions", deductions),
-              ["Net Seller Settlement", formatMoney(net), net < 0 ? "debit" : "credit"],
               ["Settlement Status", settled ? "Completed" : "Pending"],
               [settled ? "Settlement Date" : "Expected Settlement Date", date(settled ? settlement.settledAt : closesAt)],
               ["Destination", "Seller Wallet"],
@@ -137,4 +153,10 @@ const styles = StyleSheet.create({
   value: { marginLeft: "auto", color: colors.ink, fontWeight: "800", textAlign: "right", flexShrink: 0 },
   debit: { color: colors.danger },
   credit: { color: colors.success },
+  netCard: { ...portalPanel, padding: 14, gap: 10, backgroundColor: "#eef9f2", borderColor: "#c3ecda" },
+  netCardDebit: { backgroundColor: "#fff2f1", borderColor: "#f2ccc8" },
+  netTotal: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8,
+    borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 },
+  netLabel: { flexShrink: 1, color: "#0c684a", fontSize: 16, fontWeight: "800" },
+  netAmount: { marginLeft: "auto", color: "#0c684a", fontSize: 23, fontWeight: "900" },
 });

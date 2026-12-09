@@ -9,7 +9,7 @@ import { Button, DataRow, Notice, SelectChips } from "@/components/Ui";
 import { api, formatMoney, publicUrl } from "@/lib/api";
 import { isReturn, orderPaymentMode } from "@/lib/business.mjs";
 import { countsAsSale, resellerSalesSeries, resellerSetup, resellerTopProducts, sellerSetup, sum } from "@/lib/dashboard.mjs";
-import { colors, portalPanel, usePartnerTheme } from "@/theme";
+import { colors, dashboardTones, portalPanel, taskTones, usePartnerTheme } from "@/theme";
 
 const dateLabel = (value, year = false) => {
   const date = new Date(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
@@ -30,19 +30,12 @@ const resellerActions = [
   ["Withdraw Money", "wallet-outline", "payouts"], ["Referral & Rewards", "gift-outline", "referrals"], ["Offers", "notifications-outline", "offers"],
 ];
 
-const dashboardTones = {
-  blue: { ink: "#1747a2", accent: "#3266dc", tint: "#e9f0ff", border: "#cfddff" },
-  emerald: { ink: "#0c684a", accent: "#168d68", tint: "#e4f8ee", border: "#c3ecda" },
-  violet: { ink: "#5525a5", accent: "#7134cf", tint: "#f0e8ff", border: "#e4d3ff" },
-  teal: { ink: "#075b69", accent: "#087e8e", tint: "#e0f7fa", border: "#bcebf0" },
-  amber: { ink: "#854712", accent: "#b86715", tint: "#fff3df", border: "#f4ddba" },
-  rose: { ink: "#9a3155", accent: "#bf426d", tint: "#fdeaf1", border: "#f5cfdf" },
-};
 const sellerMetricTones = ["blue", "emerald", "violet", "teal", "amber", "rose"];
 const resellerMetricTones = ["blue", "emerald", "amber", "violet", "blue", "emerald", "rose", "amber"];
+const resellerSalesPeriods = { 7: taskTones.blue, 30: taskTones.violet, 90: taskTones.rose };
 const quickTones = ["violet", "blue", "rose", "emerald", "teal", "amber"];
 
-const summaryColors = ["#2870db","#ec8a22","#e84b5d","#ec8a22","#18a564","#e84b5d","#e23e86"];
+const rowTone = name => ({color:dashboardTones[name].ink, backgroundColor:dashboardTones[name].tint});
 const statusColors = ["#31b94f","#31b94f","#54a6df","#54a6df","#ff8b25","#f23f83","#8431d9","#b86616"];
 const verifiedTone = {color:"#15944e", backgroundColor:"#e4f8ea"};
 const pendingTone = {color:"#a7750b", backgroundColor:"#fff2d5"};
@@ -69,7 +62,7 @@ function AccountSummary({ account, seller, onNavigate }) {
   const joined = dateLabel(account.registeredAt || account.createdAt, true);
   const avatar = account.profileImage || account.customer?.profileImage;
   const status = seller ? account.approvalStatus === "approved" ? "Verified" : "Unverified" : account.status || "Pending";
-  const unverified = seller && account.approvalStatus !== "approved";
+  const verified = seller ? account.approvalStatus === "approved" : /^(active|approved|verified)$/i.test(status);
   return <View style={[styles.panel, styles.account, styles.accountBackground]}>
     {!seller && <>
       <View pointerEvents="none" style={styles.accountGlow} />
@@ -79,7 +72,7 @@ function AccountSummary({ account, seller, onNavigate }) {
       {!seller && <Text style={styles.accountRole}>Reseller dashboard</Text>}
       <View style={styles.wrap}>
         <Text accessibilityRole="header" style={[styles.name, seller && styles.sellerAccountName]}>{name || (seller ? "Seller" : "Reseller")}</Text>
-        <Text style={[styles.badge, seller && styles.sellerAccountBadge, unverified ? {backgroundColor:"#614b23", color:"#ffe1a1"} : {backgroundColor:"#169c4b", color:"#fff"}]}>{status}</Text>
+        <Text style={[styles.badge, seller && styles.sellerAccountBadge, verified ? {backgroundColor:"#169c4b", color:"#fff"} : {backgroundColor:"#614b23", color:"#ffe1a1"}]}>{status}</Text>
         {!!gst && <Text style={styles.gst}>GST</Text>}
       </View>
       {!!business && business !== name && <Text style={[styles.accountBusiness, styles.accountBusinessMuted]}>{business}</Text>}
@@ -211,12 +204,12 @@ function Metrics({ cards, seller, onNavigate }) {
         accessibilityRole="button"
         onPress={() => onNavigate(route, params)}
         style={({pressed}) => [
-          styles.metric, {width:cardWidth, backgroundColor: seller ? tint : colors.surface, borderColor:border},
-          seller && gradient(`linear-gradient(145deg, #ffffff, ${tint} 88%)`), pressed && styles.pressed
+          styles.metric, {width:cardWidth, backgroundColor:tint, borderColor:border},
+          gradient(`linear-gradient(145deg, #ffffff, ${tint} 88%)`), pressed && styles.pressed
         ]}
       >
+        <View pointerEvents="none" style={[styles.metricGlow, {backgroundColor:tint, borderColor:border}]} />
         {seller ? <>
-          <View pointerEvents="none" style={[styles.metricGlow, {backgroundColor:tint, borderColor:border}]} />
           <View style={styles.heading}>
             <View style={[styles.metricIcon, {backgroundColor:accent}]}><Ionicons name={icon} size={20} color="#fff" /></View>
             <Ionicons name="chevron-forward" size={15} color={ink} />
@@ -251,12 +244,12 @@ function SalesOverview({ seller, data, orders }) {
   const total = sum(points, point => point.sales);
   const count = sum(points, point => point.orders);
   const max = Math.max(1, ...points.map(point => point.sales));
-  return <Panel title="Sales Overview" icon="trending-up-outline" tone={seller ? "violet" : "teal"}>
-    <SelectChips label="Sales period" options={seller ? [[7,"This Week"],[30,"This Month"]] : [[7,"7 Days"],[30,"30 Days"],[90,"90 Days"]]} value={period} onChange={setPeriod} />
-    <Text style={[styles.value, {color:theme.primaryDark}]}>{formatMoney(total)}</Text>
+  return <Panel title="Sales Overview" icon="trending-up-outline" tone={seller ? "violet" : "rose"} style={!seller && styles.resellerSales}>
+    <SelectChips label="Sales period" options={seller ? [[7,"This Week"],[30,"This Month"]] : [[7,"7 Days"],[30,"30 Days"],[90,"90 Days"]]} value={period} onChange={setPeriod} optionColors={seller ? undefined : resellerSalesPeriods} />
+    <Text style={[styles.value, {color:seller ? theme.primaryDark : resellerSalesPeriods[period].color}]}>{formatMoney(total)}</Text>
     {seller && <Text style={styles.muted}>{count} seller orders · Avg {formatMoney(total / Math.max(1, count))}</Text>}
-    {seller ? <SellerSalesChart points={points} accessibilityLabel={`Sales overview, ${formatMoney(total)} over ${period} days`} /> : <View accessibilityLabel={`Sales overview, ${formatMoney(total)} over ${period} days`} style={styles.chart}>
-      {points.map(point => <View key={point.date} style={[styles.bar, {height:`${Math.max(2, point.sales / max * 100)}%`, backgroundColor:point.sales ? dashboardTones.teal.accent : theme.primarySoft}]} />)}
+    {seller ? <SellerSalesChart points={points} accessibilityLabel={`Sales overview, ${formatMoney(total)} over ${period} days`} /> : <View accessibilityLabel={`Sales overview, ${formatMoney(total)} over ${period} days`} style={[styles.chart, {backgroundColor:resellerSalesPeriods[period].backgroundColor}]}>
+      {points.map(point => <View key={point.date} style={[styles.bar, {height:`${Math.max(2, point.sales / max * 100)}%`, backgroundColor:point.sales ? resellerSalesPeriods[period].color : dashboardTones.violet.border}]} />)}
     </View>}
     <View style={styles.heading}>
       {(seller ? points.filter((_, index) => index % (period === 7 ? 2 : 7) === 0 || index === points.length - 1) : points.filter((_, index) => index === 0 || index === points.length - 1))
@@ -267,8 +260,8 @@ function SalesOverview({ seller, data, orders }) {
 
 function Breakdown({ title, rows, total, onNavigate, money = false }) {
   const theme = usePartnerTheme();
-  return <Panel title={title} icon="pie-chart-outline" tone="emerald">
-    <Text style={styles.value}>{money ? formatMoney(total) : `${total} total`}</Text>
+  return <Panel title={title} icon={money ? "wallet-outline" : "pie-chart-outline"} tone={money ? "violet" : "emerald"} style={money && styles.resellerEarnings}>
+    <Text style={[styles.value, money && {color:dashboardTones.violet.ink}]}>{money ? formatMoney(total) : `${total} total`}</Text>
     <View style={styles.segments}>{rows.map(([label, value, tone]) => value > 0 && <View key={label} style={{flex:value, backgroundColor:tone || theme.primary}} />)}</View>
     {rows.map(([label, value, tone, target, params]) => <Pressable
       key={label} accessibilityRole={target ? "button" : undefined} disabled={!target} onPress={() => onNavigate(target, params)} style={styles.breakdown}
@@ -319,15 +312,15 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
     ["Withdrawn", sum(withdrawals.filter(row => row.status === "paid"), row => row.amount), "#4542c7"],
   ];
   const kyc = [
-    ["Bank Details", account.kyc?.cancelledCheque?.status === "approved", "bank"],
-    ["KYC Verification", account.kyc?.pan?.status === "approved", "kyc"],
-    ["Seller Approval", account.approvalStatus === "approved", "profile"],
+    ["Bank Details", account.kyc?.cancelledCheque?.status === "approved", "bank", "card-outline", "blue"],
+    ["KYC Verification", account.kyc?.pan?.status === "approved", "kyc", "id-card-outline", "teal"],
+    ["Seller Approval", account.approvalStatus === "approved", "profile", "shield-checkmark-outline", "violet"],
   ];
   const health = Math.round((kyc.filter(([, verified]) => verified).length + Number(active > 0)) / 4 * 100);
   const [linkError, setLinkError] = useState("");
   const storeId = account.id || account._id || account.sellerNumber;
 
-  const recentOrdersPanel = <Panel title="Recent Orders" icon={seller ? undefined : "receipt-outline"} tone="blue" action="View All" onAction={() => onNavigate("orders", seller ? {tab:"all"} : undefined)}>
+  const recentOrdersPanel = <Panel title="Recent Orders" icon={seller ? undefined : "receipt-outline"} tone="blue" style={!seller && styles.resellerOrders} action="View All" actionColor={seller ? undefined : dashboardTones.blue.ink} onAction={() => onNavigate("orders", seller ? {tab:"all"} : undefined)}>
       {recent.slice(0, seller ? 5 : 3).map(order => {
         const key = order._id || order.orderNumber;
         const onPress = () => onNavigate("orders", {orderId:order._id});
@@ -407,13 +400,18 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
       : <Breakdown title="Earnings Summary" total={sum(earnings, row => row[1])} rows={earnings} money />}
     {seller && <Panel title="Store Summary" icon="storefront-outline" tone="teal" action="View Products" onAction={() => onNavigate("products")}>
       {[
-        ["Active Products",active,"products",{filter:"active"}], ["Low Stock Products",low,"products",{filter:"low-stock"}], ["Out of Stock Products",out,"products",{filter:"out-of-stock"}],
-        ["Pending Orders",pending,"orders",{tab:"pending"}], ["Completed Orders",counts.Completed,"orders",{tab:"all",status:"Completed"}],
-        ["Cancelled Orders",counts.Cancelled,"orders",{tab:"all",status:"Cancelled"}], ["Return Requests",counts.Returned,"returns"],
-      ].map(([label,value,route,params], index) => <DataRow key={label} title={label} right={String(value)} rightStyle={{color:summaryColors[index]}} onPress={() => onNavigate(route, params)} />)}
+        ["Active Products", active, "pricetags-outline", "blue", "products", {filter:"active"}],
+        ["Low Stock Products", low, "warning-outline", "amber", "products", {filter:"low-stock"}],
+        ["Out of Stock Products", out, "file-tray-outline", "red", "products", {filter:"out-of-stock"}],
+        ["Pending Orders", pending, "time-outline", "amber", "orders", {tab:"pending"}],
+        ["Completed Orders", counts.Completed, "checkmark-circle-outline", "emerald", "orders", {tab:"all",status:"Completed"}],
+        ["Cancelled Orders", counts.Cancelled, "close-circle-outline", "red", "orders", {tab:"all",status:"Cancelled"}],
+        ["Return Requests", counts.Returned, "return-down-back-outline", "rose", "returns"],
+      ].map(([label, value, icon, tone, route, params]) => <DataRow key={label} title={label} right={String(value)}
+        rightStyle={{color:dashboardTones[tone].ink}} icon={icon} tone={rowTone(tone)} onPress={() => onNavigate(route, params)} />)}
     </Panel>}
     {!seller && recentOrdersPanel}
-    <Panel title="Top Selling Products" icon="trophy-outline" tone="amber" action="View All" onAction={() => onNavigate(seller ? "products" : "performance")}>
+    <Panel title="Top Selling Products" icon="trophy-outline" tone="amber" style={!seller && styles.resellerTopProducts} action="View All" actionColor={seller ? undefined : dashboardTones.amber.ink} onAction={() => onNavigate(seller ? "products" : "performance")}>
       {top.map(product => <DataRow key={product._id || product.name} title={product.name}
         subtitle={seller ? `${product.units || 0} units · ${product.orders || 0} orders` : `Sold: ${product.units}`}
         image={product.mainImage || (!seller && products.find(entry => entry.name === product.name)?.mainImage)}
@@ -421,8 +419,9 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
       {!top.length && <Text style={styles.muted}>Top products will appear after your first orders.</Text>}
     </Panel>
     {seller && <Panel title="KYC Status" icon="shield-checkmark-outline" tone="emerald">
-        {kyc.map(([label, verified, route]) => <DataRow key={label} title={label} right={verified ? "Verified" : "Pending"} rightStyle={[styles.status, verified ? verifiedTone : pendingTone]} icon="shield-checkmark-outline" onPress={() => onNavigate(route)} />)}
-        <DataRow title="Store Rating" right={rating} rightStyle={{color:"#d89500"}} icon="star-outline" onPress={() => onNavigate("reviews")} />
+        {kyc.map(([label, verified, route, icon, tone]) => <DataRow key={label} title={label} right={verified ? "Verified" : "Pending"}
+          rightStyle={[styles.status, verified ? verifiedTone : pendingTone]} icon={icon} tone={rowTone(tone)} onPress={() => onNavigate(route)} />)}
+        <DataRow title="Store Rating" right={rating} rightStyle={{color:dashboardTones.amber.ink}} icon="star-outline" tone={rowTone("amber")} onPress={() => onNavigate("reviews")} />
         <Text style={styles.setupProgress}>{health === 100 ? "Your store is fully verified." : `Store setup is ${health}% complete.`}</Text>
         {storeId && <Button title="View My Store" outline onPress={() => Linking.openURL(publicUrl(`/sellers/${encodeURIComponent(storeId)}`)).catch(failure => setLinkError(failure.message))} />}
         <Notice message={linkError} error />
@@ -433,7 +432,7 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
         <Text style={styles.inverseText}>Run ads and reach more customers</Text>
       </Panel>
       <SellerReferralCard title="Refer & Earn" user={account} referrals={{...dashboard, ...referrals}} onView={() => onNavigate("referrals")} />
-    </> : <Panel inverse style={styles.resellerPromo} title="Discover your next bestseller" action="View Offers" onAction={() => onNavigate("offers")} />}
+    </> : <Panel inverse icon="pricetags-outline" tone="rose" style={styles.resellerPromo} title="Discover your next bestseller" action="View Offers" onAction={() => onNavigate("offers")} />}
   </View>;
 }
 
@@ -506,7 +505,11 @@ const styles = StyleSheet.create({
   recentOrderPrepaid:{backgroundColor:"#dcf6ea", color:"#056649"},
   status:{paddingHorizontal:8, paddingVertical:4, borderRadius:20, fontSize:11, fontWeight:"700", alignSelf:"flex-start"},
   salesPromo:{borderWidth:0, backgroundColor:"#4520cb", ...gradient("linear-gradient(110deg, #4520cb, #7723dd)")},
-  resellerPromo:{borderWidth:0, backgroundColor:"#07534e", ...gradient("linear-gradient(110deg, #07534e, #08766f)")},
+  resellerSales:{borderColor:dashboardTones.rose.border},
+  resellerEarnings:{backgroundColor:"#fbf7ff", borderColor:dashboardTones.violet.border},
+  resellerOrders:{backgroundColor:"#f5f8ff", borderColor:dashboardTones.blue.border},
+  resellerTopProducts:{backgroundColor:"#fffaf0", borderColor:dashboardTones.amber.border},
+  resellerPromo:{borderWidth:0, backgroundColor:"#5525a5", ...gradient("linear-gradient(110deg, #5525a5, #a13464)")},
   inverseText:{color:"#fff"},
   promoAction:{backgroundColor:"#fff", borderRadius:6, paddingHorizontal:8},
   accountCopy:{flex:1, gap:5},

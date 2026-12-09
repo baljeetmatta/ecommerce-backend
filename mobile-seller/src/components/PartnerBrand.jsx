@@ -1,12 +1,40 @@
+import { createContext, useContext, useEffect, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
+import { API_URL, api, publicUrl } from "@/lib/api";
 import { accessColors, sellerGradient } from "@/theme";
 
-export function PartnerLogo({ style }) {
+const PartnerBrand = createContext(null);
+const bundledLogo = require("../../assets/hrs-basket-logo.png");
+
+export function PartnerBrandProvider({ children }) {
+  const [settings, setSettings] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    api.storefront().then((storefront) => {
+      if (active) setSettings(storefront?.settings);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  return <PartnerBrand.Provider value={settings}>{children}</PartnerBrand.Provider>;
+}
+
+export function PartnerLogo({ style, settings }) {
+  const storefrontSettings = useContext(PartnerBrand);
+  const brand = settings ?? storefrontSettings;
+  const path = brand?.logoUrl?.trim();
+  const uri = path && (/^\/(uploads|api)\//.test(path)
+    ? `${new URL(API_URL).origin}${path}`
+    : publicUrl(path));
+  const [failedUrl, setFailedUrl] = useState(null);
+
   return (
     <Image
-      accessibilityLabel="HRS Basket"
+      accessibilityLabel={brand?.shopName || "HRS Basket"}
       accessible
-      source={require("../../assets/hrs-basket-logo.png")}
+      source={uri && uri !== failedUrl ? { uri } : bundledLogo}
+      onError={() => setFailedUrl(uri)}
       resizeMode="contain"
       style={[styles.logo, style]}
     />

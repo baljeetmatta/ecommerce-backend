@@ -139,3 +139,121 @@
   background: #eef9f6;
   font-weight: 700;
 }
+
+.productEngagement [data-metric="impressions"] {
+  --engagement-ink: #243eae;
+  --engagement-tint: #edf1ff;
+  --engagement-accent: #4966ee;
+}
+.productEngagement [data-metric="clicks"] {
+  --engagement-ink: #6532a8;
+  --engagement-tint: #f5edff;
+  --engagement-accent: #9254d7;
+}
+.productEngagement [data-metric="cartUsers"] {
+  --engagement-ink: #07634e;
+  --engagement-tint: #e5f8f1;
+  --engagement-accent: #0d9877;
+}
+.productEngagementHeader {
+  flex-wrap: wrap;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #ede9ff, #eaf6ff);
+  color: #392276;
+}
+.productEngagementHeader h2,
+.productEngagementHeader button,
+.productEngagementChart h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.productEngagementHeader button {
+  min-height: 40px;
+  border-color: #ded2fa;
+  color: #54249b;
+}
+.productEngagementChart[data-metric] {
+  color: var(--engagement-ink);
+  border-color: transparent;
+  background: var(--engagement-tint);
+}
+.productEngagementChart h3 {
+  margin: 0 0 12px;
+}
+.engagementIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  color: white;
+  background: var(--engagement-ink);
+  border-radius: 9px;
+}
+.productEngagementChart .productEngagementTrack {
+  background: #ffffffb3;
+}
+.productEngagementChart .productEngagementTrack > div {
+  background: var(--engagement-accent);
+}
+.productEngagementResults td[data-metric] strong {
+  color: var(--engagement-ink);
+  font-variant-numeric: tabular-nums;
+}
+.engagementMobileLabel {
+  display: none;
+}
+@media (max-width: 640px) {
+  .productEngagement .productEngagementResults {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .productEngagementResults table,
+  .productEngagementResults tbody {
+    display: block;
+    min-width: 0;
+  }
+  .productEngagementResults thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .productEngagementResults tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+    margin-bottom: 8px;
+    border: 1px solid #e0e5f4;
+    border-radius: 10px;
+    background: white;
+  }
+  .productEngagementResults tbody th,
+  .productEngagementResults tbody td {
+    min-width: 0;
+    padding: 7px;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .productEngagementResults tbody th,
+  .productEngagementResults .engagementContact {
+    grid-column: 1 / -1;
+  }
+  .productEngagementResults tbody td[data-metric] {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    border-radius: 8px;
+    background: var(--engagement-tint);
+    color: var(--engagement-ink);
+  }
+  .engagementMobileLabel {
+    display: block;
+    font-size: .72rem;
+  }
+}

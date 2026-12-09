@@ -6,15 +6,17 @@ import { Button, DataRow, EmptyState, Field } from "@/components/Ui";
 import { formatMoney, linkUrl, publicUrl, shareProductImage } from "@/lib/api";
 import { colors, portalPanel } from "@/theme";
 
+const shareHeroPalette = { deep: "#39146e", gradient: "#39146e, #6632b4 55%, #a13464" };
+
 export function SellingLinkCard({ link, product = link.product }) {
   const title = product?.name || "Shared product";
   const url = linkUrl(link);
   const price = formatMoney(link.customerPrice);
   return (
     <ShareLinkCard
-      title={title} image={shareProductImage(product)} url={url}
+      title={title} image={shareProductImage(product)} url={url} selling
       message={`${title} · ${price}\n${url}`}
-      stats={[["Customer price", price], ["Link visits", link.clicks ?? 0]]}
+      stats={[["Customer price", price, "gold"], ["Link visits", link.clicks ?? 0, "blue"]]}
     />
   );
 }
@@ -67,8 +69,8 @@ export default function LinksScreen({ role, user, products = [], links = [], onN
 
   return (
     <View style={styles.stack}>
-      <LinkHero role="reseller" title="Share & earn" description="Set your margin and create a selling link to share with customers." icon="share-social-outline" />
-      <Button title="Create selling link" icon="add-circle-outline" onPress={() => onNavigate("add")} />
+      <LinkHero palette={shareHeroPalette} title="Share & earn" description="Set your margin and create a selling link to share with customers." icon="share-social-outline" />
+      <Button title="Create selling link" icon="add-circle-outline" color={colors.button} onPress={() => onNavigate("add")} />
       <Text accessibilityRole="header" style={styles.heading}>Your selling links ({links.length})</Text>
       {links.map(link => <SellingLinkCard key={link._id} link={link} />)}
       {!links.length && <EmptyState title="No selling links yet" detail="Choose a catalogue product to create your first link." icon="link-outline" />}

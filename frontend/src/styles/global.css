@@ -498,10 +498,13 @@ textarea {
 .reelMediaUnavailable { position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:32px;background:radial-gradient(circle at 50% 38%,#333 0,#111 55%,#050505 100%);color:#fff;text-align:center }
 .reelMediaUnavailable svg { color:#bda7ff }
 .reelMediaUnavailable span { max-width:290px;color:#c9c9c9;font-size:13px;line-height:1.5 }
-.reelBack,.reelCounter,.reelControls,.reelProductCard { position: absolute; z-index: 2; }
+.reelBack,.reelTopRight,.reelControls,.reelProductCard { position: absolute; z-index: 2; }
 .reelBack { top: 16px; left: 16px; border: 0; border-radius: 99px; padding: 9px 13px; color: #fff; background: rgba(0,0,0,.55); }
+.reelExit { display: none; }
 .reelSearchPop { position:absolute;z-index:6;top:16px;left:112px;display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.58);color:#fff;cursor:pointer }
-.reelCounter { top: 18px; right: 18px; padding: 6px 10px; border-radius: 99px; color: #fff; background: rgba(0,0,0,.55); font-size: 12px; }
+.reelTopRight { top: 12px; right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.reelCounter { padding: 6px 10px; border-radius: 99px; color: #fff; background: rgba(0,0,0,.55); font-size: 12px; }
+.reelSellerShortcut { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: #fff; background: rgba(0,0,0,.58); cursor: pointer; }
 .reelProductCard { left:12px;right:auto;bottom:14px;width:min(275px,calc(100% - 92px));max-width:275px;display:flex;align-items:center;gap:6px;border-radius:11px;background:rgba(0,0,0,.68);padding:5px }
 .reelProductIdentity { min-width:0;flex:1;display:grid;gap:2px }
 .reelProductLink { min-width: 0; flex: 1; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: #fff; padding: 2px; text-align: left; }
@@ -554,7 +557,42 @@ textarea {
 
 @media (max-width: 760px) {
   .reelsPage { min-height: 0; padding: 0; }
-  .reelViewport { width: 100%; height: min(78dvh, 680px); }
+  html:has(.reelsPlayback) { overflow: hidden; }
+  .reelsPlayback { position: fixed; inset: 0; z-index: 46; }
+  .reelsPlayback .reelViewport {
+    --reel-top: env(safe-area-inset-top, 0px);
+    --reel-bottom: env(safe-area-inset-bottom, 0px);
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    touch-action: pan-x pinch-zoom;
+  }
+  .reelViewport .reelBack { display: none; }
+  .reelActions .reelNativeFullscreen { display: none; }
+  .reelViewport > video::-webkit-media-controls-fullscreen-button { display: none; }
+  .reelExit {
+    position: absolute;
+    z-index: 6;
+    top: calc(12px + var(--reel-top));
+    left: 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(0,0,0,.58);
+    cursor: pointer;
+  }
+  .reelViewport .reelSearchPop { top: calc(15px + var(--reel-top)); left: 64px; }
+  .reelsPlayback .reelViewport > .reelSearchBar { top: calc(62px + var(--reel-top)); }
+  .reelViewport .reelTopRight { top: calc(12px + var(--reel-top)); right: max(12px, env(safe-area-inset-right, 0px)); }
+  .reelViewport .reelEndMessage { top: calc(82px + var(--reel-top)); }
+  .reelViewport .reelProductCard,
+  .reelViewport .reelControls { bottom: calc(56px + var(--reel-bottom)); }
 }
 
 /* Berry-inspired operations workspace. Scoped to staff, seller, and partner areas;
@@ -6246,21 +6284,18 @@ select:focus-visible {
 }
 .buyNowCardButton:hover { background: #fff1ec; }
 
-@media (max-width: 720px) {
-  .shopActions .headerActionButton { display: none; }
-  .shopActions .mobileCustomerLogin { display: grid; }
+@media (max-width: 760px) {
   .categoryScrollRail {
-    display: grid;
-    grid-auto-flow: row;
-    grid-template-rows: auto;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    grid-auto-columns: auto;
-    overflow-x: visible;
-    gap: 14px 6px;
+    grid-auto-columns: calc((100% - 3 * 8px) / 4);
+    gap: 8px;
   }
   .categoryScrollRail span { font-size: 10px; }
   .categoryScrollRail .categoryImageLabel { padding: 4px 5px; font-size: 10px; }
-  .categoryScrollRail > button { grid-row: auto; }
+}
+
+@media (max-width: 720px) {
+  .shopActions .headerActionButton { display: none; }
+  .shopActions .mobileCustomerLogin { display: grid; }
   .shopHeader {
     position: relative;
     gap: 10px;

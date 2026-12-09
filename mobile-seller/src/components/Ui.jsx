@@ -12,9 +12,9 @@ import {
 import { Text, TextInput } from "@/components/Typography";
 import { colors, portalPanel, radius, sellerGradient, usePartnerTheme } from "@/theme";
 
-export function Button({ title, onPress, loading = false, outline = false, disabled = false, icon, color }) {
+export function Button({ title, onPress, loading = false, outline = false, disabled = false, icon, color, tone }) {
   const theme = usePartnerTheme();
-  const foreground = outline ? color ?? theme.primary : "white";
+  const foreground = outline ? color ?? tone?.color ?? theme.primary : "white";
   return (
     <Pressable
       accessibilityRole="button"
@@ -23,7 +23,7 @@ export function Button({ title, onPress, loading = false, outline = false, disab
       style={({ pressed }) => [
         styles.button,
         outline
-          ? [styles.buttonOutline, { borderColor: foreground }]
+          ? [styles.buttonOutline, { borderColor: foreground }, tone && { backgroundColor: tone.backgroundColor }]
           : [{ backgroundColor: color ?? theme.button }, !color && sellerGradient(theme.buttonGradient)],
         (pressed || disabled) && styles.buttonDim,
       ]}
@@ -40,14 +40,14 @@ export function Button({ title, onPress, loading = false, outline = false, disab
   );
 }
 
-export function Field({ label, style, multiline, icon, ...props }) {
+export function Field({ label, style, multiline, icon, tone, ...props }) {
   const [visible, setVisible] = useState(false);
   const password = Boolean(props.secureTextEntry);
   return (
     <View style={[styles.fieldWrap, style]}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <View style={[styles.inputShell, multiline && styles.multiShell]}>
-        {icon && <Ionicons name={icon} size={18} color={colors.muted} style={styles.inputIcon} />}
+      <View style={[styles.inputShell, multiline && styles.multiShell, tone && { backgroundColor: tone.backgroundColor }]}>
+        {icon && <Ionicons name={icon} size={18} color={tone?.color ?? colors.muted} style={styles.inputIcon} />}
         <TextInput
           placeholderTextColor={colors.muted}
           {...props}
@@ -65,7 +65,7 @@ export function Field({ label, style, multiline, icon, ...props }) {
   );
 }
 
-export function SelectChips({ label, options, value, onChange, tabs = false, wrap = false }) {
+export function SelectChips({ label, options, value, onChange, tabs = false, wrap = false, optionColors }) {
   const theme = usePartnerTheme();
   const scroller = useRef(null);
   const chipPositions = useRef(new Map());
@@ -73,11 +73,14 @@ export function SelectChips({ label, options, value, onChange, tabs = false, wra
     const x = chipPositions.current.get(value);
     if (tabs && x != null) scroller.current?.scrollTo({ x, animated: true });
   }, [tabs, value]);
-  const chips = options.map(([key, title]) => (
-    <Pressable key={key} onLayout={tabs ? event => chipPositions.current.set(key, event.nativeEvent.layout.x) : undefined} accessibilityRole={tabs ? "tab" : "button"} accessibilityState={{ selected: value === key }} onPress={() => onChange(key)} style={[styles.chip, value === key && {backgroundColor: theme.primary, borderColor: theme.primary}]}>
-      <Text style={[styles.chipText, value === key && styles.chipTextActive]}>{title}</Text>
-    </Pressable>
-  ));
+  const chips = options.map(([key, title]) => {
+    const tone = optionColors?.[key];
+    return (
+      <Pressable key={key} onLayout={tabs ? event => chipPositions.current.set(key, event.nativeEvent.layout.x) : undefined} accessibilityRole={tabs ? "tab" : "button"} accessibilityState={{ selected: value === key }} onPress={() => onChange(key)} style={[styles.chip, tone && { backgroundColor: tone.backgroundColor }, value === key && { backgroundColor: tone?.color ?? theme.primary, borderColor: tone?.color ?? theme.primary }]}>
+        <Text style={[styles.chipText, tone && { color: tone.color }, value === key && styles.chipTextActive]}>{title}</Text>
+      </Pressable>
+    );
+  });
   return (
     <View style={styles.fieldWrap}>
       {label && <Text style={styles.label}>{label}</Text>}
@@ -96,12 +99,13 @@ export function Notice({ message, error = false, warning = false }) {
   return <Text accessibilityRole={issue ? "alert" : "text"} style={[styles.notice, notificationColors(issue)]}>{message}</Text>;
 }
 
-export function SelectMenu({ label, value, options, onChange, optionColors }) {
+export function SelectMenu({ label, value, options, onChange, optionColors, optionIcons, icon }) {
   const [open, setOpen] = useState(false);
   const selected = options.find(([key]) => key === value)?.[1];
   return <View style={styles.fieldWrap}>
     <Text style={styles.label}>{label}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: selected }} accessibilityState={{ expanded: open }} style={styles.select} onPress={() => setOpen(true)}>
+      {optionIcons?.[value] && <Ionicons name={optionIcons[value]} size={18} color={optionColors?.[value]?.color} />}
       <Text style={[styles.rowTitle, styles.selectValue]}>{selected}</Text>
       <Ionicons name="chevron-down" size={16} color={colors.navIcon} />
     </Pressable>
@@ -109,16 +113,18 @@ export function SelectMenu({ label, value, options, onChange, optionColors }) {
       <View style={styles.selectOverlay}>
         <View style={styles.selectDialog} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={styles.selectBody}>
+            {icon && <Ionicons name={icon} size={25} color={colors.primary} style={styles.selectHeadingIcon} />}
             <Text accessibilityRole="header" style={styles.emptyTitle}>{label}</Text>
             {options.map(([key, title]) => {
               const tone = optionColors?.[key];
               return <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: key === value }}
                 style={[styles.selectOption, tone && { backgroundColor: tone.backgroundColor }]} onPress={() => { onChange(key); setOpen(false); }}>
+                {optionIcons?.[key] && <Ionicons name={optionIcons[key]} size={21} color={tone?.color} />}
                 <Text style={[styles.rowTitle, styles.selectValue, tone && { color: tone.color }]}>{title}</Text>
                 {key === value && <Ionicons name="checkmark" size={19} color={tone?.color || colors.primary} />}
               </Pressable>;
             })}
-            <Button title="Cancel" outline onPress={() => setOpen(false)} />
+            <Button title="Cancel" icon={icon ? "close-outline" : undefined} color={icon ? colors.navInk : undefined} outline onPress={() => setOpen(false)} />
           </ScrollView>
         </View>
       </View>
@@ -165,11 +171,11 @@ export function DataRow({ title, subtitle, right, rightStyle, status, statusStyl
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={rowStyle}>{content}</Pressable> : <View style={rowStyle}>{content}</View>;
 }
 
-export function EmptyState({ title, detail, icon = "file-tray-outline" }) {
+export function EmptyState({ title, detail, icon = "file-tray-outline", tone }) {
   const theme = usePartnerTheme();
   return (
-    <View style={styles.empty}>
-      <Ionicons name={icon} size={34} color={theme.primary} />
+    <View style={[styles.empty, tone && { backgroundColor: tone.backgroundColor, borderRadius: radius.md }]}>
+      <Ionicons name={icon} size={34} color={tone?.color ?? theme.primary} />
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyDetail}>{detail}</Text>
     </View>
@@ -177,6 +183,7 @@ export function EmptyState({ title, detail, icon = "file-tray-outline" }) {
 }
 
 const styles = StyleSheet.create({
+  selectHeadingIcon: { alignSelf: "center" },
   button: { minHeight: 48, paddingHorizontal: 16, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   buttonOutline: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary },
   buttonDim: { opacity: 0.62 },

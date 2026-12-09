@@ -16,6 +16,8 @@ const fulfillmentTabs = [
   ["delivered", "Delivered Orders"],
 ];
 
+const paymentOptionIcons = { all: "layers-outline", COD: "cash-outline", Online: "card-outline" };
+
 const paymentOptionColors = {
   all: { color: "#5323a6", backgroundColor: "#eee4ff" },
   COD: { color: "#864100", backgroundColor: "#ffedcc" },
@@ -70,7 +72,7 @@ export default function OrdersScreen({ role, orders = [], returnsOnly = false, u
         <View style={{ ...portalPanel, gap: 12, padding: 13 }}>
           <Field label="Search orders, products or customers" value={query} onChangeText={setQuery} />
           <SelectMenu label="Payment mode" value={paymentMode} options={[["all", "All"], ["COD", "COD"], ["Online", "Online / Prepaid"]]}
-            onChange={setPaymentMode} optionColors={role === "seller" ? paymentOptionColors : undefined} />
+            onChange={setPaymentMode} optionColors={paymentOptionColors} optionIcons={paymentOptionIcons} icon="wallet-outline" />
           <SelectMenu label="Status" value={status} options={[["All", "All statuses"], ...(sellerFulfillment ? [["open", "Pending & processing"]] : []), ...[...new Set([...statuses, status])].filter(value => !["All", "open"].includes(value)).map(value => [value, value])]} onChange={setStatus} />
           {role === "seller" && <>
             <Field label="From (YYYY-MM-DD)" value={from} onChangeText={setFrom} autoCapitalize="none" />

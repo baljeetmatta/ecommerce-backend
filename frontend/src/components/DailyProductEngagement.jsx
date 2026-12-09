@@ -8,7 +8,8 @@ const number = new Intl.NumberFormat("en-IN");
 const formatDay = day => dayLabel.format(new Date(`${day}T00:00:00Z`));
 
 function recentRange() {
-  const to = dayKey.format(new Date());
+  const parts = Object.fromEntries(dayKey.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const to = `${parts.year}-${parts.month}-${parts.day}`;
   const start = new Date(`${to}T00:00:00Z`);
   start.setUTCDate(start.getUTCDate() - 29);
   return { from: start.toISOString().slice(0, 10), to };
@@ -51,6 +52,12 @@ export default function DailyProductEngagement({ productId, role }) {
       {!data && !error && <p role="status">Loading engagement…</p>}
       {data && (
         <>
+          {data.cart && (
+            <div className="productEngagementHeader">
+              <p>Current signed-in carts for this product: <strong>{number.format(data.cart.cartUsers)} customers · {number.format(data.cart.cartUnits)} units</strong></p>
+              <button type="button" onClick={() => { setError(""); setApplied(current => ({ ...current })); }}>Refresh</button>
+            </div>
+          )}
           <p>Showing {formatDay(applied.from)} to {formatDay(applied.to)} (inclusive).</p>
           <div className="tableWrap">
             <table className="dailyEngagementTable" aria-label="Daily product engagement">
