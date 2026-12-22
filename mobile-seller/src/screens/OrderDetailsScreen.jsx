@@ -1,10 +1,12 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { Button, DataRow, EmptyState, Field, Notice, SelectChips } from "@/components/Ui";
 import { api, formatMoney, publicUrl } from "@/lib/api";
 import { downloadPackingSlip, downloadPdf, shareOrderDocument } from "@/lib/files";
-import { colors, portalPanel } from "@/theme";
+import { colors, portalPanel, taskTones } from "@/theme";
+import { historyIcons, orderStatusAppearance, statusColors, statusTones } from "@/lib/orderAppearance";
 import OrderIdentity from "@/components/OrderIdentity";
 import SettlementDetails from "@/components/SettlementDetails";
 import { isPendingItem, orderItemThumbnail } from "@/lib/business.mjs";
@@ -15,37 +17,23 @@ const statuses = [
   ["Delivered", "Delivered"], ["Cancelled", "Cancelled"],
 ];
 const detailTabs = [["summary", "Summary"], ["people", "Customer & seller"], ["fulfillment", "Fulfillment"], ["history", "Status history"]];
-const statusColors = {
-  pending: { color: "#a1192b", backgroundColor: "#fde8eb" },
-  completed: { color: colors.success, backgroundColor: colors.successSoft },
-  processing: { color: "#864100", backgroundColor: "#ffedcc" },
-  confirmed: { color: "#194e9d", backgroundColor: "#e5f0ff" },
-  packed: { color: "#60278d", backgroundColor: "#f1e5fc" },
-  ready: { color: "#854d0e", backgroundColor: "#fef3c7" },
-  shipped: { color: "#155e75", backgroundColor: "#cffafe" },
-  delivery: { color: "#075e56", backgroundColor: "#ccfbf1" },
-  issue: { color: "#86194c", backgroundColor: "#fce7f3" },
-  returned: { color: "#9a3412", backgroundColor: "#ffedd5" },
-  refunded: { color: "#3730a3", backgroundColor: "#e0e7ff" },
+const detailTabIcons = { summary: "receipt-outline", people: "people-outline", fulfillment: "cube-outline", history: "time-outline" };
+const detailTabColors = { summary: taskTones.violet, people: taskTones.blue, fulfillment: taskTones.teal, history: taskTones.amber };
+const milestoneIcons = { Placed: "bag-handle-outline", Confirmed: "shield-checkmark-outline", Packed: "cube-outline", Shipped: "car-outline", Delivered: "checkmark-circle-outline" };
+const shipmentDocuments = {
+  label: ["pricetag-outline", taskTones.amber],
+  invoice: ["receipt-outline", taskTones.violet],
+  manifest: ["list-outline", taskTones.blue],
 };
-const statusTones = {
-  Pending: "pending", Completed: "completed", Delivered: "completed", Paid: "completed",
-  Placed: "confirmed", Accepted: "confirmed", Confirmed: "confirmed", Processing: "processing",
-  Packed: "packed", "Ready to Dispatch": "ready", "Ready to Ship": "ready", Shipped: "shipped",
-  "Out for Delivery": "delivery", Cancelled: "issue", Failed: "issue", "Return Rejected": "issue",
-  Returned: "returned", RTO: "returned", "Return Requested": "processing", "Return Approved": "confirmed",
-  Refunded: "refunded", "Partially Refunded": "refunded",
-};
-const historyIcons = {
-  completed: "checkmark-circle-outline",
-  confirmed: "receipt-outline",
-  delivery: "navigate-outline",
-  issue: "alert-circle-outline",
-  packed: "cube-outline",
-  refunded: "wallet-outline",
-  returned: "return-up-back-outline",
-  shipped: "car-outline",
-};
+
+function StatusBadge({ label, status, icon, tone }) {
+  const appearance = orderStatusAppearance(status);
+  const color = tone || appearance.tone;
+  return <View style={[styles.stage, color]}>
+    <Ionicons name={icon || appearance.icon} size={14} color={color.color} />
+    <Text style={[styles.stageText, { color: color.color }]}>{label || status}</Text>
+  </View>;
+}
 
 function historyTone(status, activity = "") {
   if (/\bcancell?ation\b|\bcancell?ed\b/i.test(activity)) return "issue";
@@ -139,13 +127,13 @@ export default function OrderDetailsScreen({ role, order, user, withAction, busy
       const tone = historyTone(event.status, event.title);
       return <DataRow key={event._id || index} title={event.title || event.status || "Status update"}
         subtitle={join([dateText(event.createdAt), event.comment, event.details])}
-        icon={historyIcons[tone] || "time-outline"} tone={statusColors[tone]} />;
+        icon={historyIcons[tone] || "time-outline"} tone={statusColors[tone]} titleStyle={{ color: statusColors[tone].color }} />;
     })}
     {trackingEvents.map((event, index) => {
       const tone = historyTone(event.status, event.activity);
       return <DataRow key={index} title={event.activity || event.status || "Tracking update"}
         subtitle={join([event.date, event.location])}
-        icon={historyIcons[tone] || "navigate-outline"} tone={statusColors[tone]} />;
+        icon={historyIcons[tone] || "navigate-outline"} tone={statusColors[tone]} titleStyle={{ color: statusColors[tone].color }} />;
     })}
     {!timeline.length && !trackingEvents.length && <EmptyState title="No tracking updates yet" />}
   </>;
@@ -166,27 +154,27 @@ export default function OrderDetailsScreen({ role, order, user, withAction, busy
   ];
   const cancelled = order.status === "Cancelled" || (items.length > 0 && items.every(item => item.sellerStatus === "Cancelled"));
   return <View style={styles.stack}>
-    <Button title={returnsOnly ? "Back to returns" : "Back to orders"} outline onPress={onBack} />
+    <Button title={returnsOnly ? "Back to returns" : "Back to orders"} icon="arrow-back-outline" tone={taskTones.violet} outline onPress={onBack} />
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.title}>{seller && !returnsOnly ? "Order Tracking" : "Order details"}</Text>
       <OrderIdentity order={order} date={order.createdAt ? `Placed on ${dateText(order.createdAt)}` : ""} />
       <View style={styles.milestones}>
         {[["Order", displayOrderStatus], ["Payment", order.paymentStatus]].map(([label, status]) =>
-          status ? <Text key={label} style={[styles.stage, statusColors[statusTones[status]]]}>{label}: {status}</Text> : null)}
+          status ? <StatusBadge key={label} label={`${label}: ${status}`} status={status} icon={label === "Payment" ? "wallet-outline" : undefined} /> : null)}
       </View>
     </View>
     <Notice message={error} error />
-    {seller && !returnsOnly && <SelectChips label="Order details" options={detailTabs} value={tab} onChange={setTab} tabs />}
+    {seller && !returnsOnly && <SelectChips label="Order details" options={detailTabs} value={tab} onChange={setTab} optionIcons={detailTabIcons} optionColors={detailTabColors} tabs />}
     {tab === "summary" && <>
       {seller && !returnsOnly && <>
         <View style={styles.panel}>
           <Text style={styles.muted}>Estimated Delivery</Text>
           <Text style={styles.title}>{cancelled ? "Cancelled" : delivered ? "Delivered" : shipping.estimatedDelivery ? dateText(shipping.estimatedDelivery) : "On the way"}</Text>
           <View style={styles.milestones}>
-            {milestones.map(([label], index) => <Text key={label} style={[styles.stage, !cancelled && index <= reached && styles.stageComplete]}>{label}</Text>)}
+            {milestones.map(([label], index) => <StatusBadge key={label} label={label} status={label} icon={milestoneIcons[label]} tone={!cancelled && index <= reached ? undefined : { color: colors.muted, backgroundColor: colors.imageSurface }} />)}
           </View>
-          {!!(shipping.courierName || shipping.awbCode || order.fulfillment?.carrier || order.fulfillment?.trackingNumber) && <DataRow title={shipping.courierName || order.fulfillment?.carrier || "Delivery partner"} subtitle={shipping.awbCode || order.fulfillment?.trackingNumber || "Awaiting assignment"} icon="navigate-outline" />}
-          {!!(order.fulfillment?.packingSlipUrl || shipping.labelUrl) && <Button title="Open packaging slip" outline onPress={() => openLink(publicUrl(order.fulfillment?.packingSlipUrl || shipping.labelUrl))} />}
+          {!!(shipping.courierName || shipping.awbCode || order.fulfillment?.carrier || order.fulfillment?.trackingNumber) && <DataRow title={shipping.courierName || order.fulfillment?.carrier || "Delivery partner"} subtitle={shipping.awbCode || order.fulfillment?.trackingNumber || "Awaiting assignment"} icon="car-outline" tone={taskTones.teal} />}
+          {!!(order.fulfillment?.packingSlipUrl || shipping.labelUrl) && <Button title="Open packaging slip" icon="document-text-outline" tone={taskTones.amber} outline onPress={() => openLink(publicUrl(order.fulfillment?.packingSlipUrl || shipping.labelUrl))} />}
         </View>
         <View style={styles.panel}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>Tracking Details</Text>
@@ -194,8 +182,9 @@ export default function OrderDetailsScreen({ role, order, user, withAction, busy
             const event = timeline.find(entry => rank(entry.status) === index);
             const timestamp = event?.createdAt || (index === 0 ? order.createdAt : null);
             return <DataRow key={label} title={label}
-              subtitle={join([timestamp ? dateText(timestamp) : index <= reached ? "Completed" : "Pending", event?.comment || event?.details])}
-              icon={index <= reached ? "checkmark-circle-outline" : "time-outline"} />;
+              status={timestamp ? undefined : index <= reached ? "Completed" : "Pending"}
+              subtitle={join([timestamp && dateText(timestamp), event?.comment || event?.details])}
+              icon={milestoneIcons[label]} tone={index <= reached ? orderStatusAppearance(label).tone : undefined} />;
           })}
           {trackingDetails}
         </View>
@@ -205,18 +194,18 @@ export default function OrderDetailsScreen({ role, order, user, withAction, busy
         const request = item.returnRequest;
         const thumbnail = orderItemThumbnail(item);
         return <View key={itemKey(item, index)} style={{ gap: 8 }}>
-          <DataRow title={item.name || item.productDetails?.name || "Product"} image={thumbnail ? publicUrl(thumbnail) : undefined} subtitle={join([item.sku, `Qty ${item.quantity}`, item.sellerStatus || order.status])} right={formatMoney(Number(item.price || 0) * Number(item.quantity || 0))} />
+          <DataRow title={item.name || item.productDetails?.name || "Product"} image={thumbnail ? publicUrl(thumbnail) : undefined} subtitle={join([item.sku, `Qty ${item.quantity}`])} status={item.sellerStatus || order.status} statusStyle={[styles.itemStatus, orderStatusAppearance(item.sellerStatus || order.status).tone]} right={formatMoney(Number(item.price || 0) * Number(item.quantity || 0))} />
           {request?.status && <>
-            <DataRow title={`Return / Refund · ${request.status}`} subtitle={join([request.reason, dateText(request.requestedAt)])} icon="return-down-back-outline" />
+            <DataRow title="Return / Refund" status={request.status} subtitle={join([request.reason, dateText(request.requestedAt)])} icon="return-down-back-outline" tone={orderStatusAppearance(request.status).tone} />
             {!!request.comments && <Text>{request.comments}</Text>}
             {!!request.reviewNote && <Text>Admin update: {request.reviewNote}</Text>}
             {!!request.pickupDate && <Text>Pickup: {dateText(request.pickupDate)}</Text>}
             {!!request.receivedAt && <Text>Received: {dateText(request.receivedAt)}</Text>}
             {(request.evidence || request.images || []).map((entry, evidenceIndex) => {
               const url = typeof entry === "string" ? entry : entry.url;
-              return url ? <Button key={`${url}:${evidenceIndex}`} title={entry.category || `View return evidence ${evidenceIndex + 1}`} outline onPress={() => openLink(url)} /> : null;
+              return url ? <Button key={`${url}:${evidenceIndex}`} title={entry.category || `View return evidence ${evidenceIndex + 1}`} icon={entry.type === "video" || /video/i.test(entry.category || "") ? "videocam-outline" : "attach-outline"} tone={taskTones.violet} outline onPress={() => openLink(url)} /> : null;
             })}
-            {!!request.returnShipment?.trackingUrl && <Button title="Track return shipment" outline onPress={() => openLink(request.returnShipment.trackingUrl)} />}
+            {!!request.returnShipment?.trackingUrl && <Button title="Track return shipment" icon="location-outline" tone={taskTones.teal} outline onPress={() => openLink(request.returnShipment.trackingUrl)} />}
           </>}
         </View>;
       })}
@@ -238,13 +227,13 @@ export default function OrderDetailsScreen({ role, order, user, withAction, busy
           {!!deliveryAddress && <Button title="View on Map" icon="location-outline" outline onPress={() => openLink(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(deliveryAddress)}`)} />}
         </View>
       </>}
-      {returnsOnly && seller && <DataRow title={order.customer?.name || address.name || "Customer"} subtitle={join([order.customer?.email || address.email, order.customer?.phone || address.phone])} icon="person-outline" />}
-      {!!shipping.trackingUrl && <Button title="Track delivery" outline onPress={() => openLink(shipping.trackingUrl)} />}
+      {returnsOnly && seller && <DataRow title={order.customer?.name || address.name || "Customer"} subtitle={join([order.customer?.email || address.email, order.customer?.phone || address.phone])} icon="person-outline" tone={taskTones.blue} />}
+      {!!shipping.trackingUrl && <Button title="Track delivery" icon="location-outline" tone={taskTones.blue} outline onPress={() => openLink(shipping.trackingUrl)} />}
     </>}
     {tab === "people" && <>
-      <DataRow title={order.customer?.name || address.name || "Customer"} subtitle={join([order.customer?.email || address.email, order.customer?.phone || address.phone])} icon="person-outline" />
+      <DataRow title={order.customer?.name || address.name || "Customer"} subtitle={join([order.customer?.email || address.email, order.customer?.phone || address.phone])} icon="person-outline" tone={taskTones.blue} />
       <Text>{join([address.shippingAddress || address.billingAddress || address.address, address.city, address.state, address.postalCode || address.pinCode]) || "No shipping address available."}</Text>
-      <DataRow title={user.companyName || user.name || "Seller"} subtitle={join([user.sellerNumber, user.email, user.mobile])} icon="storefront-outline" />
+      <DataRow title={user.companyName || user.name || "Seller"} subtitle={join([user.sellerNumber, user.email, user.mobile])} icon="storefront-outline" tone={taskTones.emerald} />
       <Text>{join([user.address, user.city, user.state, user.pinCode])}</Text>
     </>}
     {tab === "fulfillment" && <>
@@ -256,46 +245,49 @@ export default function OrderDetailsScreen({ role, order, user, withAction, busy
         const canEdit = !ambiguous && !["Completed", "Cancelled", "Returned"].includes(current) && !item.returnRequest?.status;
         const canSettle = !ambiguous && ["Delivered", "Completed"].includes(current) && (!item.returnRequest?.status || item.returnRequest.status === "Rejected");
         return <View key={key} style={{ gap: 8 }}>
-          <DataRow title={item.name} subtitle={join([item.sku, current])} />
+          <DataRow title={item.name} image={orderItemThumbnail(item) && publicUrl(orderItemThumbnail(item))} subtitle={item.sku} icon="cube-outline" tone={orderStatusAppearance(current).tone} status={current} statusStyle={[styles.itemStatus, orderStatusAppearance(current).tone]} />
           {ambiguous && <Notice warning message="This order has multiple variants of the same product. Contact support for item-level updates or settlement." />}
-          {canEdit && edit?.key !== key && <Button title="Change item status" outline disabled={busy} onPress={() => setEdit({ key, status: current, note: "", date: today() })} />}
+          {canEdit && edit?.key !== key && <Button title="Change item status" icon="swap-horizontal-outline" tone={taskTones.blue} outline disabled={busy} onPress={() => setEdit({ key, status: current, note: "", date: today() })} />}
           {canEdit && edit?.key === key && <>
             <SelectChips label="New status" options={choices} value={edit.status} onChange={status => setEdit(currentEdit => ({ ...currentEdit, status }))} />
             {!shiprocket && <Field label="Status date (YYYY-MM-DD)" value={edit.date} onChangeText={date => setEdit(currentEdit => ({ ...currentEdit, date }))} />}
             <Field label="Verification note" value={edit.note} onChangeText={note => setEdit(currentEdit => ({ ...currentEdit, note }))} multiline />
-            <Button title="Save status" loading={busy} disabled={edit.status === current || !choices.some(([value]) => value === edit.status) || !edit.note.trim() || (!shiprocket && !/^\d{4}-\d{2}-\d{2}$/.test(edit.date))} onPress={() => saveStatus(item)} />
-            <Button title="Cancel status change" outline disabled={busy} onPress={() => setEdit(null)} />
+            <Button title="Save status" icon="checkmark-outline" color={taskTones.emerald.color} loading={busy} disabled={edit.status === current || !choices.some(([value]) => value === edit.status) || !edit.note.trim() || (!shiprocket && !/^\d{4}-\d{2}-\d{2}$/.test(edit.date))} onPress={() => saveStatus(item)} />
+            <Button title="Cancel status change" icon="close-outline" tone={taskTones.rose} outline disabled={busy} onPress={() => setEdit(null)} />
           </>}
-          {canSettle && <Button title="View settlement" outline loading={busy} onPress={async () => {
+          {canSettle && <Button title="View settlement" icon="wallet-outline" tone={taskTones.emerald} outline loading={busy} onPress={async () => {
             const result = item.settlement?.settledAt ? { payout: item.settlement } : await run(() => api.settle(order._id, item.product?._id || item.product), "Settlement refreshed.");
             if (result) setSettlement({ item, data: { ...result.payout, returnWindowClosesAt: result.returnWindowClosesAt || result.payout?.returnWindowClosesAt } });
           }} />}
 
         </View>;
       })}
-      {shipping.awbCode && <DataRow title={shipping.courierName || "Courier"} subtitle={join([shipping.awbCode, shipping.currentStatus || shipping.syncStatus])} icon="navigate-outline" />}
-      {!order.invoiceNumber && ready && <Button title="Generate invoice" outline loading={busy} onPress={() => run(() => api.invoice(order._id), "Invoice generated.")} />}
-      {!!order.invoiceNumber && <Button title="Share invoice" outline onPress={() => run(() => shareOrderDocument(order, user, "invoice"))} />}
-      <Button title="Download packing slip" outline icon="download-outline" loading={downloading === "packing-slip"}
-        disabled={busy || Boolean(downloading)} onPress={() => saveDocument("packing-slip", () => downloadPackingSlip(order, user))} />
-      {shiprocket && <>
-        {ready && !shipping.shipmentId && <Button title="Dispatch with ShipRocket" loading={busy} onPress={() => run(() => api.dispatch(order._id), "Shipment created.")} />}
-        {!!shipping.shipmentId && <>
-          <Button title="Refresh tracking" outline loading={busy} onPress={() => run(() => api.shipmentStatus(order._id), "Tracking refreshed.")} />
-          {["label", "invoice", "manifest"].map(kind => <Button key={kind} title={`Download ShipRocket ${kind}`} outline icon="download-outline" loading={downloading === kind} disabled={busy || Boolean(downloading)}
+      {(shipping.awbCode || shipping.trackingUrl || (shiprocket && (ready || shipping.shipmentId))) && <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Shipment tracking</Text>
+        {shipping.awbCode && <DataRow title={shipping.courierName || "Courier"} subtitle={shipping.awbCode} status={shipping.currentStatus || shipping.syncStatus} icon="car-outline" tone={taskTones.teal} />}
+        {shiprocket && ready && !shipping.shipmentId && <Button title="Dispatch with ShipRocket" icon="car-outline" color={taskTones.teal.color} loading={busy} onPress={() => run(() => api.dispatch(order._id), "Shipment created.")} />}
+        {shiprocket && !!shipping.shipmentId && <Button title="Refresh tracking" icon="refresh-outline" tone={taskTones.teal} outline loading={busy} onPress={() => run(() => api.shipmentStatus(order._id), "Tracking refreshed.")} />}
+        {!!shipping.trackingUrl && <Button title="Track delivery" icon="location-outline" tone={taskTones.blue} outline onPress={() => openLink(shipping.trackingUrl)} />}
+      </View>}
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Order documents</Text>
+        {!order.invoiceNumber && ready && <Button title="Generate invoice" icon="receipt-outline" tone={taskTones.violet} outline loading={busy} onPress={() => run(() => api.invoice(order._id), "Invoice generated.")} />}
+        {!!order.invoiceNumber && <Button title="Share invoice" icon="share-social-outline" tone={taskTones.violet} outline onPress={() => run(() => shareOrderDocument(order, user, "invoice"))} />}
+        <Button title="Download packing slip" outline icon="download-outline" tone={taskTones.amber} loading={downloading === "packing-slip"}
+          disabled={busy || Boolean(downloading)} onPress={() => saveDocument("packing-slip", () => downloadPackingSlip(order, user))} />
+        {shiprocket && !!shipping.shipmentId && Object.entries(shipmentDocuments).map(([kind, [icon, tone]]) =>
+          <Button key={kind} title={`Download ShipRocket ${kind}`} outline icon={icon} tone={tone} loading={downloading === kind} disabled={busy || Boolean(downloading)}
             onPress={() => saveDocument(kind, async () => downloadPdf(await api.shipmentDocument(order._id, kind)))} />)}
-        </>}
-      </>}
-      <Notice message={downloadNotice} />
-      <Notice message={downloadError} error />
+        <Notice message={downloadNotice} icon="checkmark-circle-outline" />
+        <Notice message={downloadError} icon="alert-circle-outline" error />
+      </View>
       {courierEditable && <>
         {[["courierName", "Courier name"], ["trackingId", "Tracking ID"], ["trackingUrl", "Tracking URL"]].map(([key, label]) => <Field key={key} label={label} value={courier[key]} onChangeText={value => setCourier(current => ({ ...current, [key]: value }))} />)}
         <Button title={manual ? "Update courier details" : "Save courier and mark shipped"} loading={busy} disabled={!courier.courierName.trim() || !courier.trackingId.trim() || !/^https?:\/\/\S+$/i.test(courier.trackingUrl.trim())} onPress={() => run(() => api.manualCourier(order._id, courier), "Courier saved.")} />
       </>}
-      {!!shipping.trackingUrl && <Button title="Track delivery" outline onPress={() => openLink(shipping.trackingUrl)} />}
     </>}
     {(tab === "history" || !seller) && trackingDetails}
-    <Button title="Get order support" outline onPress={() => onNavigate("support")} />
+    <Button title="Get order support" icon="headset-outline" tone={taskTones.rose} outline onPress={() => onNavigate("support")} />
     {settlement && <SettlementDetails order={order} item={settlement.item} settlement={settlement.data} sellerShippingMode={user?.shippingMode} onClose={() => setSettlement(null)} />}
   </View>;
 }
@@ -310,6 +302,7 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13 },
   summaryRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
   milestones: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  stage: { padding: 7, borderRadius: 8, overflow: "hidden", backgroundColor: colors.canvas, color: colors.muted, fontSize: 12, fontWeight: "700" },
-  stageComplete: { backgroundColor: colors.successSoft, color: colors.success },
+  stage: { flexDirection: "row", alignItems: "center", gap: 5, padding: 7, borderRadius: 8, maxWidth: "100%" },
+  stageText: { flexShrink: 1, fontSize: 12, fontWeight: "800" },
+  itemStatus: { alignSelf: "flex-start", borderRadius: 7, overflow: "hidden", paddingHorizontal: 7, paddingVertical: 3, fontSize: 12, fontWeight: "800" },
 });

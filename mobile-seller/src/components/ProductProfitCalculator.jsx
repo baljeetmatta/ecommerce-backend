@@ -13,6 +13,7 @@ const fields = [
 
 const tones = {
   cost: { ink: "#194e9d", surface: "#e5efff" },
+  selling: { ink: "#087443", surface: "#eafaf2" },
   calculated: { ink: "#4c368d", surface: "#f1ecff" },
   fee: { ink: "#854708", surface: "#fff0d8" },
   debit: { ink: colors.danger, surface: colors.dangerSoft },
@@ -48,8 +49,8 @@ export default function ProductProfitCalculator({ costs, updateCost, profit, pla
     ["Total Cost/Deductions", formatMoney(profit.totalDeductions), "calculated", "remove-circle-outline", "debit"],
     ["Target Profit", formatMoney(profit.desiredProfit), "target"],
     ["Exact Calculated Price", formatMoney(profit.exactSellingPrice), "calculated", "calculator-outline", "cost"],
-    ["Selling Price", formatMoney(profit.requiredSellingPrice), "calculated", "pricetag-outline", "target"],
-    ["Net Settlement", formatMoney(profit.sellerSettlement), "calculated", "wallet-outline", "target"],
+    ["Selling Price", formatMoney(profit.requiredSellingPrice), "calculated", "pricetag-outline", "selling", "selling"],
+    ["Net Settlement", formatMoney(profit.sellerSettlement), "calculated", "wallet-outline", "cost", "cost"],
     ["Net Profit", formatMoney(profit.netProfit), "calculated", "trending-up-outline", profit.netProfit < 0 ? "debit" : "target"],
   ];
 
@@ -91,13 +92,13 @@ export default function ProductProfitCalculator({ costs, updateCost, profit, pla
             <View style={styles.summary}>
               <Text style={styles.sectionTitle} accessibilityRole="header">Profit breakdown</Text>
               <View style={styles.grid}>
-                {results.map(([label, value, tone, icon = "calculator-outline", accent = tone]) => {
-                  const { ink, surface } = tones[tone];
+                {results.map(([label, value, tone, icon = "calculator-outline", accent = tone, cardTone = tone]) => {
+                  const { ink, surface } = tones[cardTone];
                   return (
                     <View key={label} style={[compact ? styles.full : styles.cell, styles.result, { backgroundColor: surface, borderLeftColor: ink }]}>
                       {tone === "calculated" && <View style={styles.calculatedHeading}>
                         <Ionicons name={icon} size={16} color={tones[accent].ink} />
-                        <Text style={styles.calculatedLabel}>Auto-calculated</Text>
+                        <Text style={[styles.calculatedLabel, { color: ink }]}>Auto-calculated</Text>
                       </View>}
                       <Text style={[styles.resultLabel, { color: ink }]}>{label}</Text>
                       <Text style={[styles.resultValue, { color: ink }]}>{value}</Text>
@@ -130,7 +131,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: "900", color: colors.ink },
   result: { padding: 10, gap: 6, borderRadius: 9, borderLeftWidth: 3 },
   calculatedHeading: { flexDirection: "row", alignItems: "center", gap: 5 },
-  calculatedLabel: { color: tones.calculated.ink, fontSize: 11, fontWeight: "800", flexShrink: 1 },
+  calculatedLabel: { fontSize: 11, fontWeight: "800", flexShrink: 1 },
   resultLabel: { fontSize: 12, fontWeight: "700" },
   resultValue: { fontSize: 18, fontWeight: "900" },
 });

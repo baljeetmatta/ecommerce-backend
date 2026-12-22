@@ -4,8 +4,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import SellerTransactionCard, { Badge, danger, sellerDate, signedAmount, statusTone, success, typeTone } from "@/components/SellerTransactionCard";
 import { Button, DataRow, EmptyState, Field, Notice, SelectMenu } from "@/components/Ui";
-import { api, formatMoney, rowsFrom } from "@/lib/api";
-import { colors, portalPanel } from "@/theme";
+import { api, formatMoney, productThumbnail, rowsFrom } from "@/lib/api";
+import { colors, portalPanel, taskTones } from "@/theme";
 import { exportCsv, exportSellerStatement } from "@/lib/files";
 
 const initialFilters = { q: "", period: "all", type: "All", status: "All", from: "", to: "" };
@@ -13,6 +13,20 @@ const periods = [["all", "All dates"], ["today", "Today"], ["yesterday", "Yester
 const statuses = ["All", "Pending", "Processing", "Completed", "Success", "Failed", "Rejected", "Cancelled"];
 const types = ["All", "Credit", "Debit"];
 const choices = values => values.map(value => [value, value]);
+const pageSizes = [10, 25, 50, 100].map(size => [size, String(size)]);
+const filters = [
+  { label: "Date range", key: "period", options: periods, icon: "calendar-outline",
+    optionIcons: { all: "calendar-outline", today: "today-outline", yesterday: "arrow-back-circle-outline", week: "calendar-number-outline", month: "grid-outline", last_month: "time-outline", custom: "options-outline" },
+    optionColors: { all: taskTones.violet, today: taskTones.emerald, yesterday: taskTones.amber, week: taskTones.blue, month: taskTones.teal, last_month: taskTones.rose, custom: taskTones.violet } },
+  { label: "Type", key: "type", options: choices(types), icon: "swap-vertical-outline",
+    optionIcons: { All: "layers-outline", Credit: "arrow-up-circle-outline", Debit: "arrow-down-circle-outline" },
+    optionColors: { All: taskTones.violet, Credit: typeTone("Credit"), Debit: typeTone("Debit") } },
+  { label: "Status", key: "status", options: choices(statuses), icon: "filter-outline",
+    optionIcons: { All: "layers-outline", Pending: "time-outline", Processing: "sync-outline", Completed: "checkmark-done-outline", Success: "checkmark-circle-outline", Failed: "alert-circle-outline", Rejected: "ban-outline", Cancelled: "close-circle-outline" },
+    optionColors: { All: taskTones.violet, Pending: statusTone("Pending"), Processing: taskTones.blue, Completed: success, Success: success, Failed: danger, Rejected: taskTones.rose, Cancelled: statusTone("All") } },
+];
+const pageSizeIcons = { 10: "list-outline", 25: "reader-outline", 50: "documents-outline", 100: "albums-outline" };
+const pageSizeColors = { 10: taskTones.blue, 25: taskTones.teal, 50: taskTones.violet, 100: taskTones.amber };
 const makeQuery = (filters, page, limit) => ({
   ...filters,
   from: filters.period === "custom" ? filters.from : "",
@@ -141,20 +155,15 @@ function SellerTransactions({ transactions, onNavigate }) {
     }
   };
 
-  const filters = [
-    { label: "Date range", key: "period", options: periods },
-    { label: "Type", key: "type", options: choices(types) },
-    { label: "Status", key: "status", options: choices(statuses) },
-  ];
-  const pageSizes = [10, 25, 50, 100].map(size => [size, String(size)]);
   const metrics = summary ? [
-    ["Available Balance", summary.availableBalance, colors.primaryDark],
-    ["Pending Settlement", summary.pendingSettlement, colors.primaryDark],
-    ["Total Credit", summary.totalCredit, success.color],
-    ["Total Debit", summary.totalDebit, danger.color],
-    ["Today's Credit", summary.todayCredit, success.color],
-    ["Today's Debit", summary.todayDebit, danger.color],
+    ["Available balance", summary.availableBalance, taskTones.violet, "wallet-outline"],
+    ["Pending settlement", summary.pendingSettlement, taskTones.amber, "time-outline"],
+    ["Total credit", summary.totalCredit, success, "arrow-up-circle-outline"],
+    ["Total debit", summary.totalDebit, danger, "arrow-down-circle-outline"],
+    ["Today's credit", summary.todayCredit, success, "today-outline"],
+    ["Today's debit", summary.todayDebit, danger, "today-outline"],
   ] : [];
+
 
   return <View style={styles.stack}>
     <Pressable accessibilityRole="link" onPress={() => onNavigate("wallet")} style={styles.back}>
@@ -163,19 +172,28 @@ function SellerTransactions({ transactions, onNavigate }) {
     </Pressable>
     <Text style={styles.heading} accessibilityRole="header">Wallet Request Transactions</Text>
     {!!metrics.length && <View style={styles.summary}>
-      {metrics.map(([label, value, color]) => <View key={label} style={styles.metric}>
-        <Text style={styles.muted}>{label}</Text>
-        <Text style={[styles.amount, { color }]}>{formatMoney(value)}</Text>
+      {metrics.map(([label, value, tone, icon]) => <View key={label} style={[styles.metric, { backgroundColor: tone.backgroundColor }]}>
+        <View style={styles.metricLabel}><Ionicons name={icon} size={17} color={tone.color} />
+          <Text style={[styles.muted, { color: tone.color, flexShrink: 1 }]}>{label}</Text></View>
+        <Text style={[styles.amount, { color: tone.color }]}>{formatMoney(value)}</Text>
       </View>)}
     </View>}
     <View style={styles.section}>
-      <Field label="Search transactions" placeholder="Order ID, transaction ID, customer or amount" value={draft.q} onChangeText={value => update("q", value)} />
-      {filters.map(filter => <SelectMenu key={filter.key} label={filter.label} options={filter.options} value={draft[filter.key]} onChange={value => update(filter.key, value)} />)}
+      <Text accessibilityRole="header" style={styles.subheading}>Filters</Text>
+      <Field label="Search transactions" icon="search-outline" placeholder="Order ID, transaction ID, customer or amount" value={draft.q} onChangeText={value => update("q", value)} />
+      <View style={styles.filterGrid}>
+        {filters.map(({ key, ...appearance }) => <View key={key} style={styles.filterCell}>
+          <SelectMenu {...appearance} value={draft[key]} onChange={value => update(key, value)} />
+        </View>)}
+      </View>
       {draft.period === "custom" && <>
         <Field label="From (YYYY-MM-DD)" value={draft.from} onChangeText={value => update("from", value)} />
         <Field label="To (YYYY-MM-DD)" value={draft.to} onChangeText={value => update("to", value)} />
       </>}
-      <Button title="Export statement CSV" icon="download-outline" outline onPress={exportStatement} loading={exporting} disabled={loading} />
+    </View>
+    <View style={styles.historyHeading}>
+      <Text accessibilityRole="header" style={styles.subheading}>Transaction history</Text>
+      <Button title="Export CSV" icon="download-outline" tone={taskTones.teal} outline onPress={exportStatement} loading={exporting} disabled={loading} />
     </View>
     <Notice message={error} error />
     <Notice message={exportMessage} />
@@ -186,7 +204,7 @@ function SellerTransactions({ transactions, onNavigate }) {
     {!loading && !error && !rows.length && <EmptyState title="No matching transactions" />}
     {!!pagination && <View style={styles.section}>
       <Text style={styles.muted}>Page {pagination.page} of {Math.max(1, pagination.pages)} · {pagination.total} transactions</Text>
-      <SelectMenu label="Rows per page" value={limit} options={pageSizes} onChange={value => { setPage(1); setLimit(value); }} />
+      <SelectMenu label="Rows per page" value={limit} options={pageSizes} icon="list-outline" optionIcons={pageSizeIcons} optionColors={pageSizeColors} onChange={value => { setPage(1); setLimit(value); }} />
       {pagination.pages > 1 && <>
         <Button title="Previous page" outline disabled={loading || page <= 1} onPress={() => setPage(page - 1)} />
         <Button title="Next page" outline disabled={loading || page >= pagination.pages} onPress={() => setPage(page + 1)} />
@@ -203,7 +221,7 @@ function ResellerTransactions({ transactions }) {
   return <View style={{ gap: 13 }}>
     <Field label="Search transactions" value={query} onChangeText={setQuery} />
     <Notice message={error} error />
-    {rows.map((entry, index) => <DataRow key={entry._id || index} title={entry.description || entry.type || entry.order?.orderNumber || "Transaction"} subtitle={[entry.status, dateLabel(entry.createdAt || entry.date)].filter(Boolean).join(" · ")} right={formatMoney(entry.amount ?? entry.netAmount)} />)}
+    {rows.map((entry, index) => <DataRow key={entry._id || index} title={entry.description || entry.type || entry.order?.orderNumber || "Transaction"} image={productThumbnail(entry.product)} status={entry.status} subtitle={dateLabel(entry.createdAt || entry.date)} right={formatMoney(entry.amount ?? entry.netAmount)} />)}
     {!rows.length && <EmptyState title="No matching transactions" />}
     <Button title="Export transactions CSV" outline onPress={() => exportCsv("transactions.csv", [["Date", "Description", "Status", "Amount"], ...rows.map(entry => [entry.createdAt || entry.date, entry.description || entry.type, entry.status, entry.amount ?? entry.netAmount])]).catch(failure => setError(failure.message))} />
   </View>;
@@ -211,6 +229,11 @@ function ResellerTransactions({ transactions }) {
 
 
 const styles = StyleSheet.create({
+  metricLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
+  filterGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  filterCell: { flexGrow: 1, flexBasis: 128 },
+  historyHeading: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  subheading: { color: colors.ink, fontSize: 17, fontWeight: "800" },
   stack: { gap: 13 },
   heading: { color: colors.ink, fontSize: 21, fontWeight: "900" },
   subhead: { color: colors.ink, fontSize: 16, fontWeight: "800" },

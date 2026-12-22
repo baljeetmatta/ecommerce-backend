@@ -44,7 +44,7 @@ export const uploadImage = asyncHandler(async (req, res) => {
     res.status(415);
     throw new Error("The uploaded file is not a supported image");
   }
-  const purpose = safePurpose(req.body.purpose);
+  const purpose = req.reseller ? "reseller-profile" : safePurpose(req.body.purpose);
   const folder = new Date().toISOString().slice(0, 7);
   const relativeDirectory = path.join(purpose, folder);
   const directory = path.join(getUploadRoot(), relativeDirectory);
@@ -67,6 +67,13 @@ export const uploadImage = asyncHandler(async (req, res) => {
   if (purpose === "partner-kyc") {
     const filename = await writeVariant(req.file, directory, basename, "800x800", presets.partnerKyc);
     res.status(201).json({ url: publicUrl(req, path.join(relativeDirectory, filename)), width: metadata.width, height: metadata.height });
+    return;
+  }
+  if (req.reseller) {
+    const filename = await writeVariant(req.file, directory, basename, "400x400", presets.partnerProfile);
+    const url = publicUrl(req, path.join(relativeDirectory, filename));
+    await req.reseller.updateOne({ $set: { profileImage: url } });
+    res.status(201).json({ url });
     return;
   }
   if (purpose === "partner-profile") {

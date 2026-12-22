@@ -6,3 +6,5 @@ dist/
 *.ipa
 .env
 .env.local
+android/*.jks
+android/keystore.properties

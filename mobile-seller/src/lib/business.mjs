@@ -8,6 +8,7 @@ export function groupPendingItems(orders) {
     for (const item of (order.items || []).filter(isPendingItem)) {
       const key = item.sku || item.product?._id || item.product || item.name;
       const group = groups.get(key) || { key, name: item.name, sku: item.sku, quantity: 0, orders: new Set() };
+      group.thumbnail ||= orderItemThumbnail(item);
       group.quantity += Number(item.quantity || 0);
       group.orders.add(order.orderNumber);
       groups.set(key, group);
@@ -67,8 +68,12 @@ export function productPayload(form) {
 }
 
 export const orderItemThumbnail = item => {
-  const product = item.productDetails || item.product;
-  return product?.imageVariants?.storefront || product?.mainImage || product?.media?.find(media => media.type === "image")?.url;
+  for (const product of [item.productDetails, item.product, item]) {
+    const photo = product?.imageVariants?.storefront || product?.mainImage ||
+      product?.media?.find(media => media.type === "image" && media.url)?.url;
+    if (photo) return photo;
+  }
+  return item.image;
 };
 
 export const orderPaymentMode = order => {

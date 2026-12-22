@@ -32,7 +32,8 @@ export default function EarningsScreen({ orders = [], wallet = {} }) {
         <DataRow
           key={order._id}
           title={order.orderNumber}
-          subtitle={`${order.resellerAttribution?.status || "pending"}${order.resellerAttribution?.releaseAt ? ` · Release ${new Date(order.resellerAttribution.releaseAt).toLocaleDateString()}` : ""}`}
+          status={order.resellerAttribution?.status || "pending"}
+          subtitle={order.resellerAttribution?.releaseAt ? `Release ${new Date(order.resellerAttribution.releaseAt).toLocaleDateString()}` : undefined}
           right={formatMoney(earning(order))}
         />
       ))}

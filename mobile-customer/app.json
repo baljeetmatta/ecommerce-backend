@@ -21,9 +21,11 @@
       "bundleIdentifier": "com.hrsbasket.customer"
     },
     "android": {
-      "package": "com.hrsbasket.customer",
+      "package": "com.customer.hrsbasket",
+      "icon": "./assets/app-icon.png",
       "adaptiveIcon": {
-        "backgroundColor": "#e9f5ec"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
       }
     },
     "extra": {

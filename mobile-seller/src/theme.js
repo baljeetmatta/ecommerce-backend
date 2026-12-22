@@ -8,6 +8,7 @@ export const colors = {
   primaryDark: "#471798",
   primarySoft: "#eee6ff",
   navSelected: "#5826c2",
+  bottomBar: "#4c1022",
   header: "#fcfaff",
   headerText: "#171b31",
   onPrimaryMuted: "#eee3ff",
@@ -36,23 +37,32 @@ export const portalPanel = {
   borderRadius: 15,
 };
 
+export const resellerPalette = {
+  violet: { color: "#471798", backgroundColor: "#eee6ff" },
+  blue: { color: "#244d93", backgroundColor: "#eaf2ff", border: "#c9dcfa" },
+  gold: { color: "#70420c", backgroundColor: "#fff5d9" },
+  rose: { color: "#a13464", backgroundColor: "#fce8f1" },
+  hero: { deep: "#39146e", gradient: "#39146e, #6632b4 55%, #a13464" },
+};
+
 export const resellerColors = {
   ...colors,
-  primary: "#08766f",
-  button: "#08766f",
-  buttonGradient: "#07534e, #08786b",
-  primaryDark: "#07534e",
-  primarySoft: "#daf5ed",
-  navSelected: "#08766f",
-  header: "#08766f",
-  headerText: "#ffffff",
-  onPrimaryMuted: "#d4fff3",
-  canvas: "#f0faf7",
+  primary: resellerPalette.violet.color,
+  primaryDark: resellerPalette.violet.color,
+  primarySoft: resellerPalette.violet.backgroundColor,
+  button: resellerPalette.rose.color,
+  buttonGradient: "#86234f, #a13464",
+  outlineTone: resellerPalette.blue,
+  navSelected: resellerPalette.violet.color,
+  header: "#fcfaff",
+  headerText: resellerPalette.violet.color,
+  onPrimaryMuted: "#fce8f1",
+  canvas: "#f7f4ff",
 };
 
 export const accessColors = {
   seller: { deep: "#31106a", gradient: "#291052, #4e188d 55%, #7c2eb0", ink: "#5925ad", tint: "#eee4ff", border: "#e0cdf9" },
-  reseller: { deep: "#054a4b", gradient: "#053d46, #07615b 55%, #168579", ink: "#07695e", tint: "#dcf7ee", border: "#bfeadd" },
+  reseller: { ...resellerPalette.hero, ink: resellerPalette.violet.color, tint: resellerPalette.violet.backgroundColor, border: "#e0cdf9" },
 };
 
 export const dashboardTones = {
@@ -70,6 +80,9 @@ export const taskTones = {
   blue: { color: "#244d93", backgroundColor: "#eaf2ff" },
   amber: { color: "#754309", backgroundColor: "#fff2d7" },
   rose: { color: "#922850", backgroundColor: "#fce8f1" },
+  teal: { color: "#075b69", backgroundColor: "#e0f7fa" },
+  emerald: { color: "#0c684a", backgroundColor: "#e4f8ee" },
+  red: { color: "#a52b36", backgroundColor: "#ffe8e9" },
 };
 
 export const PartnerTheme = createContext(colors);

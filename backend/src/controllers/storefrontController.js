@@ -966,9 +966,9 @@ export const createReview = asyncHandler(async (req, res) => {
 });
 
 export const getSellerReviews = asyncHandler(async (req, res) => {
-  const reviews = await Review.find({ seller: req.params.sellerId, sellerRating: { $exists: true }, status: "approved" }).populate("customer", "name profileImage").populate("product", "name").sort({ createdAt: -1 });
+  const reviews = await Review.find({ seller: req.params.sellerId, sellerRating: { $exists: true }, status: "approved" }).populate("customer", "name profileImage").populate("product", "name mainImage").sort({ createdAt: -1 });
   const averageRating = reviews.length ? Number((reviews.reduce((sum, review) => sum + review.sellerRating, 0) / reviews.length).toFixed(1)) : 0;
-  res.json({ averageRating, reviewCount: reviews.length, items: reviews.map((review) => ({ _id: review._id, name: review.customer?.name || "Verified customer", profileImage: review.customer?.profileImage || "", productName: review.product?.name, rating: review.sellerRating, comment: review.comment, createdAt: review.createdAt })) });
+  res.json({ averageRating, reviewCount: reviews.length, items: reviews.map((review) => ({ _id: review._id, name: review.customer?.name || "Verified customer", profileImage: review.customer?.profileImage || "", productId: review.product?._id, productImage: review.product?.mainImage, productName: review.product?.name, rating: review.sellerRating, comment: review.comment, createdAt: review.createdAt })) });
 });
 
 export const getSellerStore = asyncHandler(async (req, res) => {

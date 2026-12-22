@@ -22,15 +22,6 @@
   .mobileBottomNav .mobileBottomNavItem.active { color: #d8fff0; }
   .mobileBottomNav .mobileBottomNavItem.active .mobileBottomNavIcon { background: #24584d; }
   .mobileBottomNavIcon { position: relative; display: grid; place-items: center; width: 42px; height: 38px; border-radius: 19px; }
-  .mobileBottomNav .mobileBottomNavBadge { position: absolute; top: 0; right: -4px; min-width: 16px; padding: 2px 3px; border-radius: 10px; background: #b8473f; color: #fff; font: 700 10px/12px system-ui, sans-serif; }
+  .mobileBottomNav .mobileBottomNavBadge { position: absolute; top: 0; right: -4px; min-width: 16px; padding: 2px 3px; border-radius: 10px; background: #087d70; color: #fff; font: 700 10px/12px system-ui, sans-serif; }
   .mobileBottomNav .mobileBottomNavItem:focus-visible { outline: 2px solid #a6f0cf; outline-offset: -2px; }
-
-  .storefront > .mobileBottomNav {
-    background: var(--storefront-brand-color, #883c26);
-    box-shadow: 0 4px 14px #883c2640;
-  }
-  .storefront > .mobileBottomNav .mobileBottomNavItem { color: #fff3ed; }
-  .storefront > .mobileBottomNav .mobileBottomNavItem.active { color: var(--storefront-brand-color, #883c26); }
-  .storefront > .mobileBottomNav .mobileBottomNavItem.active .mobileBottomNavIcon { background: #fff3ed; }
-  .storefront > .mobileBottomNav .mobileBottomNavItem:focus-visible { outline-color: #fff3ed; }
 }

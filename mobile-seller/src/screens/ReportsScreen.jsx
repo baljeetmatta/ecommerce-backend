@@ -1,13 +1,22 @@
 import { useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { SellerSalesChart } from "@/components/SellerDashboardCharts";
 import { Button, DataRow, EmptyState, Field, MetricCard, Notice, SelectChips } from "@/components/Ui";
+import { orderStatusAppearance } from "@/lib/orderAppearance";
 import { earning, filterOrders } from "@/lib/business.mjs";
-import { formatMoney } from "@/lib/api";
+import { formatMoney, productThumbnail } from "@/lib/api";
 import { colors, dashboardTones, portalPanel, sellerGradient, taskTones } from "@/theme";
 import { exportCsv } from "@/lib/files";
+
+const summaryIcons = {
+  Delivered: "checkmark-done-outline",
+  Cancelled: "close-circle-outline",
+  Completed: "checkmark-circle-outline",
+  Returned: "return-down-back-outline",
+};
+
 export default function ReportsScreen({ role, orders = [], performance = false, links = [], dashboard = {}, products: catalog = [], onNavigate }) {
   const { width, fontScale } = useWindowDimensions();
   const metricWidth = width / Math.max(1, fontScale) < 350 ? "100%" : "48%";
@@ -28,7 +37,25 @@ export default function ReportsScreen({ role, orders = [], performance = false, 
   const rows = filterOrders(orders, { from, to });
   const sales = rows.reduce((sum, o) => sum + (role === "seller" ? (o.items || []).reduce((n, i) => n + Number(i.price || 0) * Number(i.quantity || 1), 0) : Number(o.grandTotal || 0)), 0);
   const totalEarnings = rows.reduce((sum, o) => sum + earning(o), 0);
-  const products = new Map(); rows.filter(o => !/cancel|return|rto/i.test(o.status)).forEach(o => (o.items || []).forEach(i => products.set(i.name, (products.get(i.name) || 0) + Number(i.quantity || 0))));
+  const byId = new Map(catalog.map(product => [product._id, product]));
+  const photoFor = product => productThumbnail(byId.get(product._id)) || productThumbnail(product);
+  const productProps = product => ({
+    image: photoFor(product),
+    onPress: seller && product._id ? () => onNavigate("engagement", { productId: product._id }) : undefined,
+  });
+  const totals = new Map();
+  for (const order of rows) {
+    if (/cancel|return|rto/i.test(order.status)) continue;
+    for (const item of order.items || []) {
+      const id = item.product?._id || (typeof item.product === "string" ? item.product : undefined);
+      const key = seller && id ? id : `name:${item.name}`;
+      const product = totals.get(key) || { key, _id: id, name: item.name, units: 0 };
+      product.mainImage ||= productThumbnail(item.productDetails) || productThumbnail(item.product);
+      product.units += Number(item.quantity || 0);
+      totals.set(key, product);
+    }
+  }
+  const products = [...totals.values()];
   const download = async (name, data) => { try { setError(""); await exportCsv(name, data); } catch (e) { setError(e.message); } };
   return <View style={styles.content}>
     {seller ? <View style={styles.hero}>
@@ -64,32 +91,42 @@ export default function ReportsScreen({ role, orders = [], performance = false, 
       <ReportPanel title="Product Performance" icon="cube-outline" tone="emerald">
         <Text style={styles.muted}>Top 5 products</Text>
         <SelectChips label="Product metric" tabs value={metric} options={[["sales", "Sales"], ["units", "Units Sold"], ["orders", "Orders"]]} onChange={setMetric} />
-        {topProducts.map(product => <ReportBar key={product._id || product.name} label={product.name}
+        {topProducts.map(product => <ReportBar key={product._id || product.name} label={product.name} image={photoFor(product)}
           value={metric === "sales" ? formatMoney(product.sales) : String(product[metric] || 0)}
-          fraction={(Number(product[metric]) || 0) / maxProductValue} tone="emerald" />)}
+          fraction={(Number(product[metric]) || 0) / maxProductValue} />)}
         {!topProducts.length && <EmptyState title="No product sales yet" icon="cube-outline" tone={rowTone("emerald")} />}
       </ReportPanel>
       <ReportPanel title="Analytics" icon="pie-chart-outline" tone="teal">
-        {statuses.map(([status, count]) => <ReportBar key={status} label={status} value={String(count)} fraction={Number(count) / maxStatusCount} tone="teal" />)}
+        {statuses.map(([status, count]) => <ReportBar key={status} label={status} value={String(count)} fraction={Number(count) / maxStatusCount} statusTone={orderStatusAppearance(status).tone} />)}
         {!statuses.length && <Text style={styles.muted}>No orders recorded.</Text>}
       </ReportPanel>
       <ReportPanel title="Order Summary" icon="receipt-outline" tone="blue">
-        {statuses.map(([status, count]) => <DataRow key={status} title={status} right={String(count)} icon="receipt-outline" tone={rowTone("blue")} onPress={() => onNavigate("orders", {tab: "all", status})} />)}
+        {statuses.map(([status, count]) => {
+          const { icon, tone } = orderStatusAppearance(status);
+          return <DataRow key={status} title={status} right={String(count)}
+            titleStyle={{ color: tone.color }} rightStyle={{ color: tone.color }} icon={summaryIcons[status] || icon} tone={tone}
+            onPress={() => onNavigate("orders", {tab: "all", status})} />;
+        })}
         <Button title="View orders" outline onPress={() => onNavigate("orders")} />
       </ReportPanel>
       <ReportPanel title="5 Highest Sold Products" icon="trophy-outline" tone="amber">
-        {(dashboard.topProducts || []).slice(0, 5).map(product => <DataRow key={product._id || product.name} title={product.name}
+        {(dashboard.topProducts || []).slice(0, 5).map(product => <DataRow {...productProps(product)} key={product._id || product.name} title={product.name}
           subtitle={`${product.units || 0} units · ${product.orders || 0} orders`} right={formatMoney(product.sales)} tone={rowTone("amber")} />)}
         {!topProducts.length && <EmptyState title="No product sales yet" icon="trophy-outline" tone={rowTone("amber")} />}
       </ReportPanel>
       <ReportPanel title="Low Stock" icon="cube-outline" tone="rose">
-        {lowStock.slice(0, 5).map(product => <DataRow key={product._id} title={product.name} subtitle={product.sku} right={`${product.stock} left`} tone={rowTone("rose")} onPress={() => onNavigate("products")} />)}
+        {lowStock.slice(0, 5).map(product => <DataRow key={product._id} title={product.name} image={photoFor(product)} subtitle={product.sku} rightStyle={{ color: taskTones.rose.color }} right={`${product.stock} left`} tone={rowTone("rose")} onPress={() => onNavigate("products")} />)}
         {!lowStock.length && <EmptyState title="No low-stock products" icon="cube-outline" tone={rowTone("rose")} />}
       </ReportPanel>
       <ReportPanel title="Recent Orders" icon="receipt-outline" tone="blue">
-        {(dashboard.recentOrders || []).slice(0, 5).map(order => <DataRow key={order._id || order.orderNumber} title={order.orderNumber}
-          subtitle={[order.customer?.name || order.address?.name, order.items?.[0]?.sellerStatus || order.status].filter(Boolean).join(" · ")}
-          icon="receipt-outline" tone={rowTone("blue")} onPress={() => onNavigate("orders", {orderId: order._id})} />)}
+        {(dashboard.recentOrders || []).slice(0, 5).map(order => {
+          const status = order.items?.[0]?.sellerStatus || order.status;
+          const customer = order.customer?.name || order.address?.name;
+          const { tone, icon } = orderStatusAppearance(status);
+          return <DataRow key={order._id || order.orderNumber} title={order.orderNumber}
+            subtitle={status ? <>{customer && `${customer} · `}<Text style={{ color: tone.color, fontWeight: "700" }}>{status}</Text></> : customer}
+            icon={summaryIcons[status] || icon} tone={tone} onPress={() => onNavigate("orders", {orderId: order._id})} />;
+        })}
         {!dashboard.recentOrders?.length && <EmptyState title="No recent orders" icon="receipt-outline" tone={rowTone("blue")} />}
       </ReportPanel>
       <ReportPanel title="Latest 5 New Customers" icon="people-outline" tone="violet">
@@ -117,8 +154,8 @@ export default function ReportsScreen({ role, orders = [], performance = false, 
       </View>
       <Button title="Export sales CSV" icon="trending-up-outline" tone={taskTones.violet} outline onPress={() => download("sales.csv", [["Order", "Date", "Status", "Sales"], ...rows.map(o => [o.orderNumber, o.createdAt, o.status, role === "seller" ? o.items.reduce((n, i) => n + i.price * i.quantity, 0) : o.grandTotal])])} />
       {role === "reseller" && <Button title="Export earnings CSV" icon="wallet-outline" tone={taskTones.amber} outline onPress={() => download("earnings.csv", [["Order", "Earnings", "Status"], ...rows.map(o => [o.orderNumber, earning(o), o.resellerAttribution?.status])])} />}
-      <Button title="Export product CSV" icon="cube-outline" tone={taskTones.blue} outline onPress={() => download("products.csv", [["Product", "Units sold"], ...products])} />
-      {[...products].sort((a, b) => b[1] - a[1]).map(([name, count]) => <DataRow key={name} title={name} subtitle="Units sold" right={String(count)} />)}
+      <Button title="Export product CSV" icon="cube-outline" tone={taskTones.blue} outline onPress={() => download("products.csv", [["Product", "Units sold"], ...products.map(p => [p.name, p.units])])} />
+      {[...products].sort((a, b) => b.units - a.units).map(product => <DataRow {...productProps(product)} key={product.key} title={product.name} subtitle="Units sold" right={String(product.units)} />)}
     </ReportPanel>
   </View>;
 }
@@ -150,12 +187,15 @@ function ReportPanel({ title, icon, tone, children }) {
   </View>;
 }
 
-function ReportBar({ label, value, fraction, tone }) {
-  const { accent, tint } = dashboardTones[tone];
+function ReportBar({ image, label, value, fraction, tone = "emerald", statusTone }) {
+  const accent = statusTone?.color ?? dashboardTones[tone].accent;
+  const tint = statusTone?.backgroundColor ?? dashboardTones[tone].tint;
+  const textColor = statusTone && { color: accent };
   return <View accessible accessibilityLabel={`${label}, ${value}`} style={styles.barRow}>
     <View style={styles.dates}>
-      <Text style={styles.barLabel}>{label}</Text>
-      <Text style={styles.barValue}>{value}</Text>
+      {!!image && <Image source={{ uri: image }} style={{ width: 40, height: 40, borderRadius: 8, resizeMode: "contain" }} />}
+      <Text style={[styles.barLabel, textColor]}>{label}</Text>
+      <Text style={[styles.barValue, textColor]}>{value}</Text>
     </View>
     <View style={[styles.barTrack, { backgroundColor: tint }]}>
       <View style={[styles.barFill, { backgroundColor: accent, width: `${Math.min(100, Math.max(0, fraction * 100))}%` }]} />

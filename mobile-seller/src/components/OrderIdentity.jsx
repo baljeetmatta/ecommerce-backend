@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { orderPaymentMode } from "@/lib/business.mjs";
-import { colors } from "@/theme";
 
 function Tag({ icon, tone, children }) {
   return (
@@ -20,7 +19,7 @@ export default function OrderIdentity({ order, date }) {
     <View style={styles.identity}>
       <View style={styles.heading}>
         {!!order.orderNumber && <Text style={styles.number}>{order.orderNumber}</Text>}
-        {!!date && <Text style={styles.date}>{date}</Text>}
+        {!!date && <Tag icon="calendar-outline" tone={tones.date}>{date}</Tag>}
       </View>
       <View style={styles.tags}>
         <Tag icon={cod ? "cash-outline" : "card-outline"} tone={cod ? tones.cash : tones.online}>
@@ -34,6 +33,7 @@ export default function OrderIdentity({ order, date }) {
 }
 
 const tones = {
+  date: { ink: "#075b69", surface: "#e0f7fa" },
   cash: { ink: "#864100", surface: "#ffedcc" },
   online: { ink: "#056649", surface: "#dcf6ea" },
   customer: { ink: "#194e9d", surface: "#e5f0ff" },
@@ -44,7 +44,6 @@ const styles = StyleSheet.create({
   identity: { gap: 9 },
   heading: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 7 },
   number: { color: "#5323a6", fontSize: 17, fontWeight: "900" },
-  date: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tag: { maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
   label: { flexShrink: 1, fontWeight: "800", fontSize: 12 },

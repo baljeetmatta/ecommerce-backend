@@ -1,7 +1,7 @@
 import express from "express";
 import multer from "multer";
 import { uploadDocument, uploadImage, uploadVideo } from "../controllers/uploadController.js";
-import { protectUploader } from "../middleware/authMiddleware.js";
+import { protectReseller, protectUploader } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 const imageUpload = multer({
@@ -10,6 +10,7 @@ const imageUpload = multer({
   fileFilter: (_req, file, callback) => callback(file.mimetype.startsWith("image/") ? null : new Error("Only image files are allowed"), file.mimetype.startsWith("image/"))
 });
 
+router.post("/reseller-profile", protectReseller, imageUpload.single("image"), uploadImage);
 router.post("/image", protectUploader, imageUpload.single("image"), uploadImage);
 const videoUpload = multer({
   storage: multer.memoryStorage(),

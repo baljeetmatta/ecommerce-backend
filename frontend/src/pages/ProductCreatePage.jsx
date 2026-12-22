@@ -367,7 +367,7 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
 
   return (
     <section className="contentStack">
-      <form className="panel productForm" onSubmit={submitProduct} onInvalidCapture={event => {
+      <form className="panel productForm productEditor" onSubmit={submitProduct} onInvalidCapture={event => {
         const field = event.target;
         const section = field.closest("details");
         if (section) section.open = true;
@@ -378,7 +378,7 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
           {onBack && <button className="inlineButton" type="button" onClick={onBack}>← Back to products</button>}
         </div>
 
-        <details className="productFormSection" open>
+        <details data-accent="blue" className="productFormSection" open>
           <summary>Basic Details</summary>
           <div className="productSectionContent">
           {gstEnabled && gstDetails && <div className="productGstIdentity"><span><small>GSTIN</small><strong>{gstDetails.gstNumber || "Verified GST seller"}</strong></span><span><small>Legal name</small><strong>{gstDetails.legalName || "—"}</strong></span><span><small>GST state</small><strong>{gstDetails.state || "—"}</strong></span><b>GST Verified</b></div>}
@@ -434,7 +434,7 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
           </div>
         </details>
 
-        <details className="productFormSection">
+        <details data-accent="teal" className="productFormSection">
           <summary>Product Data</summary>
         <div className="formGrid compact productSectionContent">
           <label><span>Actual weight</span><span className="inputWithUnit"><input required type="number" min="0.001" step="0.001" value={form.actualWeight ?? ""} onChange={(event) => setField("actualWeight", event.target.value)} /><select aria-label="Weight unit" value={form.weightUnit || "kg"} onChange={(event) => setField("weightUnit", event.target.value)}><option value="kg">kg</option><option value="g">g</option></select></span></label>
@@ -449,7 +449,7 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
         </div>
         </details>
 
-        <details className="variantEditor productFormSection">
+        <details data-accent="violet" className="variantEditor productFormSection">
           <summary>Product Variations</summary>
           <div className="productSectionContent">
           <div className="panelHeader"><div><h2>Product variations</h2><p className="mutedText">Define options such as Size, Color, RAM, Storage, or Material.</p></div><button className="inlineButton" type="button" onClick={() => setField("variationOptions", [...(form.variationOptions || []), { name: "", type: "text", values: [], valuesInput: "", valueStyles: [] }])}><Plus size={16} /> Add option</button></div>
@@ -468,7 +468,7 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
           </div>
         </details>
 
-        <details className="productFormSection">
+        <details data-accent="amber" className="productFormSection">
           <summary>Stock Details</summary><div className="productSectionContent">
         <label className="toggleRow">
           <input
@@ -494,7 +494,7 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
           </div>
         </details>
 
-        <details className="relatedProductEditor productFormSection">
+        <details data-accent="green" className="relatedProductEditor productFormSection">
           <summary>Related Products</summary><div className="productSectionContent">
           <div className="panelHeader"><div><h2>Scheduled deals</h2><p className="mutedText">Include this product in selected deal pages during these dates (India time, both dates included). Seller changes follow product approval.</p></div></div>
           {[ ["super", "Super Deals"], ["today", "Today's Deals"] ].map(([key, label]) => {
@@ -513,7 +513,7 @@ export default function ProductCreatePage({ categories, taxCategories, sellerSet
           </div>
         </details>
 
-        <details className="productFormSection">
+        <details data-accent="rose" className="productFormSection">
           <summary>Product Images</summary><div className="productSectionContent">
         <div className="mediaGrid">
           <label className="uploadBox">

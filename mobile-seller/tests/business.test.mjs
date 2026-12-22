@@ -69,3 +69,12 @@ test('order payment labels distinguish COD and online orders across payment fiel
   assert.equal(orderPaymentMode({ paymentMethod: 'Cash on delivery' }), 'COD');
   assert.equal(orderPaymentMode({ payment: { provider: 'razorpay' }, paymentStatus: 'Pending' }), 'Online');
 });
+
+test('grouped items retain the first available product thumbnail for each SKU', () => {
+  const [group] = groupPendingItems([{items: [
+    {sku: 'A', quantity: 1},
+    {sku: 'A', quantity: 1, productDetails: {}, product: {media: [{type: 'image', url: '/shirt.jpg'}]}},
+    {sku: 'A', quantity: 1, productDetails: { mainImage: '/other.jpg' }},
+  ]}]);
+  assert.equal(group.thumbnail, '/shirt.jpg');
+});

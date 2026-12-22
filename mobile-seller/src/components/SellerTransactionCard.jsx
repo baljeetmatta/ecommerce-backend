@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
-import { formatMoney } from "@/lib/api";
+import { formatMoney, productThumbnail } from "@/lib/api";
 import { colors, portalPanel } from "@/theme";
 
 export const success = { color: "#147745", backgroundColor: "#e8f8ed" };
@@ -44,6 +44,7 @@ export default function SellerTransactionCard({ entry, onPress }) {
         <Text style={[styles.amount, { color }]}>{signedAmount(entry.type, entry.amount ?? entry.netAmount)}</Text>
       </View>
       <View style={styles.row}>
+        {!!productThumbnail(entry.product) && <Image source={{ uri: productThumbnail(entry.product) }} style={{ width: 36, height: 36, borderRadius: 6, resizeMode: "contain" }} />}
         <Text style={styles.description}>{entry.description || entry.transactionId || "Wallet entry"}</Text>
         <Badge value={entry.status} tone={statusTone(entry.status)} />
       </View>

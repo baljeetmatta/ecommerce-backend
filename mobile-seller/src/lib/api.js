@@ -136,6 +136,7 @@ export const api = {
   resellerLinks: () => request("/resellers/my-links"),
   createResellerLink: (payload) => request("/resellers/my-links", json("POST", payload)),
   catalogOptions: () => request("/sellers/catalog-options"),
+  uploadResellerPhoto: () => uploadDocument("/uploads/reseller-profile", "", token, "image", "image/*"),
   uploadImage: () => uploadDocument("/uploads/image", "", token, "image", "image/*"),
   uploadVideo: () => uploadDocument("/uploads/video", "", token, "video", "video/*"),
   uploadProof: (role) => uploadDocument(`/address-changes/${role}/document`, "", token),
@@ -223,7 +224,12 @@ export const rowsFrom = (value) =>
   Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : [];
 
 export const STOREFRONT_URL = String(process.env.EXPO_PUBLIC_STOREFRONT_URL || "https://hrsbasket.com").replace(/\/+$/, "");
-export const publicUrl = (path) => /^https?:\/\//i.test(path || "") ? path : `${STOREFRONT_URL}/${String(path || "").replace(/^\//, "")}`;
+export const publicUrl = (path) => /^(?:data:|https?:\/\/)/i.test(path || "") ? path : `${STOREFRONT_URL}/${String(path || "").replace(/^\//, "")}`;
 export const shareProductImage = product => product?.imageVariants?.storefront || product?.mainImage ||
   product?.media?.find(item => item.type === "image" && item.url)?.url;
 export const linkUrl = (link) => publicUrl(link.url || `/#/resell/${encodeURIComponent(link.code)}`);
+
+export function productThumbnail(product) {
+  const photo = shareProductImage(product);
+  return photo && publicUrl(photo);
+}

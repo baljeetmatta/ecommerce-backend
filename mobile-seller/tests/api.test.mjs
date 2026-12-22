@@ -84,3 +84,11 @@ test('seller login explains connection failures without changing server errors',
       && error.cause?.message === 'Failed to fetch',
   );
 });
+
+test('product thumbnails resolve relative images and preserve inline images', () => {
+  const { productThumbnail, publicUrl } = module;
+  assert.equal(productThumbnail({mainImage: '/shirt.jpg'}), publicUrl('/shirt.jpg'));
+  assert.equal(productThumbnail({imageVariants: {storefront: 'https://example.org/s.jpg'}, mainImage: '/shirt.jpg'}), 'https://example.org/s.jpg');
+  assert.equal(productThumbnail({media: [{type: 'image', url: 'data:image/png;base64,AA=='}]}), 'data:image/png;base64,AA==');
+  assert.equal(productThumbnail(undefined), undefined);
+});

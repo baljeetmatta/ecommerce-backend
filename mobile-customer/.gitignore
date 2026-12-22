@@ -9,3 +9,7 @@ dist/
 
 expo-env.d.ts
 # @end expo-cli
+# Android release signing credentials
+/android/*.jks
+/android/*.keystore
+/android/keystore.properties

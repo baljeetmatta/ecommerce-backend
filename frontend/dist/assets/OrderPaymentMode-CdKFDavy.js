@@ -1,0 +1,6 @@
+import{f as t,j as e,z as s}from"./index-B_iNNaDV.js";import{o as i,S as o}from"./orderPayment-DpCvgbtJ.js";/**
+ * @license lucide-react v0.468.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const d=t("Banknote",[["rect",{width:"20",height:"12",x:"2",y:"6",rx:"2",key:"9lu3g6"}],["circle",{cx:"12",cy:"12",r:"2",key:"1c9p78"}],["path",{d:"M6 12h.01M18 12h.01",key:"113zkx"}]]);function m({order:r}){const n=i(r),a=n==="COD"?d:s;return e.jsxs("span",{className:`orderPaymentBadge ${n==="COD"?"orderPaymentCod":"orderPaymentOnline"}`,title:n==="COD"?"Cash on delivery":"Online payment",children:[e.jsx(a,{size:15,"aria-hidden":"true"}),e.jsx("span",{children:n})]})}function h({value:r,onChange:n}){return e.jsxs("label",{className:"orderPaymentFilter",children:[e.jsxs("span",{children:[e.jsx(o,{size:14,"aria-hidden":"true"}),"Payment mode"]}),e.jsxs("select",{value:r,onChange:a=>n(a.target.value),children:[e.jsx("option",{value:"all",children:"All payment modes"}),e.jsx("option",{value:"COD",children:"Cash on delivery (COD)"}),e.jsx("option",{value:"Online",children:"Online payment"})]})]})}export{h as O,m as a};

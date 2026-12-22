@@ -4,13 +4,24 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions
 import { Text } from "@/components/Typography";
 import SellerTransactionCard from "@/components/SellerTransactionCard";
 import { Button, DataRow, EmptyState, Field, Notice } from "@/components/Ui";
-import { formatMoney, rowsFrom } from "@/lib/api";
+import { formatMoney, productThumbnail, rowsFrom } from "@/lib/api";
 import { exportSellerStatement } from "@/lib/files";
-import { colors, portalPanel, sellerGradient, usePartnerTheme } from "@/theme";
+import { colors, portalPanel, resellerPalette, sellerGradient, taskTones, usePartnerTheme } from "@/theme";
 
-const walletViolet = "#5724aa";
-const walletBlue = "#2457a5";
-const walletAmber = "#8a4608";
+function WalletAction({ title, icon, tone, onPress }) {
+  return <Pressable accessibilityRole="button" onPress={onPress}
+    style={({ pressed }) => [styles.quickAction, { backgroundColor: tone.backgroundColor, opacity: pressed ? 0.75 : 1 }]}>
+    <View style={[styles.actionIcon, { backgroundColor: tone.color }]}>
+      <Ionicons name={icon} size={20} color="#fff" />
+    </View>
+    <Text style={{ flex: 1, fontWeight: "800", color: tone.color }}>{title}</Text>
+    <Ionicons name="chevron-forward" size={18} color={tone.color} />
+  </Pressable>;
+}
+
+const walletViolet = resellerPalette.violet.color;
+const walletBlue = resellerPalette.blue.color;
+
 
 const walletTones = {
   green: { ink: colors.success, accent: colors.success, tint: "#e4f8ee", border: "#c3ecda" },
@@ -206,7 +217,7 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
             <Text style={[styles.balanceNote, styles.resellerLabel, styles.balanceCaption]}>Total credited</Text>
             <Text style={styles.creditedValue}>{formatMoney(wallet.totalCredited)}</Text>
           </View>
-          <Button title="Add money" icon="add-circle-outline" color={walletAmber} outline onPress={() => onNavigate("fund-wallet")} />
+          <Button title="Add money" icon="add-circle-outline" tone={resellerPalette.gold} outline onPress={() => onNavigate("fund-wallet")} />
         </View>
         <View style={[styles.panel, styles.resellerWithdrawal]}>
           <View style={styles.resellerHeading}>
@@ -252,17 +263,18 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
           const heading = entry.product?.name || entry.description || entry.type || order || "Wallet entry";
           const amount = entry.netAmount ?? entry.amount ?? entry.payoutAmount ?? 0;
           return <DataRow key={entry._id || `${heading}-${index}`} title={heading}
-            subtitle={`${entry.status || entry.type || "Processed"} · ${new Date(entry.createdAt || entry.paidAt || Date.now()).toLocaleDateString()}`}
+            image={productThumbnail(entry.product)} status={entry.status || entry.type || "Processed"}
+            subtitle={new Date(entry.createdAt || entry.paidAt || Date.now()).toLocaleDateString()}
             right={formatMoney(amount)} icon="swap-horizontal-outline" />;
         })}
         {!seller && <Button title="Refresh wallet" outline icon="refresh-outline" color={walletBlue} onPress={onRefresh} />}
       </View>
       {seller && <View style={styles.panel}>
         <Text style={styles.title} accessibilityRole="header">Quick Actions</Text>
-        <DataRow title="Withdraw Money" icon="cash-outline" onPress={() => setWithdrawOpen(true)} />
-        <DataRow title="View Settlements" icon="receipt-outline" onPress={() => onNavigate("payouts")} />
-        <DataRow title="Transaction History" icon="swap-horizontal-outline" onPress={() => onNavigate("transactions")} />
-        <Button title="Download Statement" icon="download-outline" outline loading={exporting} onPress={downloadStatement} />
+        <WalletAction tone={taskTones.rose} title="Withdraw Money" icon="cash-outline" onPress={() => setWithdrawOpen(true)} />
+        <WalletAction tone={taskTones.emerald} title="View Settlements" icon="receipt-outline" onPress={() => onNavigate("payouts")} />
+        <WalletAction tone={taskTones.blue} title="Transaction History" icon="swap-horizontal-outline" onPress={() => onNavigate("transactions")} />
+        <Button tone={taskTones.violet} title="Download Statement" icon="download-outline" outline loading={exporting} onPress={downloadStatement} />
         <Notice message={statementNotice} />
         <Notice message={statementError} error />
       </View>}
@@ -270,9 +282,9 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
         <Text style={styles.title} accessibilityRole="header">Important Information</Text>
         <Text style={styles.muted}>Complete your bank details before requesting a withdrawal.</Text>
         <Text style={styles.muted}>Withdrawals are processed after admin approval. Rejected requests return to your wallet.</Text>
-        <DataRow title="Wallet support" icon="help-circle-outline" onPress={() => onNavigate("support")} />
+        <WalletAction tone={taskTones.amber} title="Wallet support" icon="help-circle-outline" onPress={() => onNavigate("support")} />
       </View>}
-      {seller && <Button title="Refresh wallet" outline icon="refresh-outline" onPress={onRefresh} />}
+      {seller && <Button tone={taskTones.teal} title="Refresh wallet" outline icon="refresh-outline" onPress={onRefresh} />}
       {seller && <Modal visible={withdrawOpen} transparent animationType="fade" onRequestClose={() => setWithdrawOpen(false)}>
         <View style={styles.overlay}>
           <ScrollView style={styles.dialog} contentContainerStyle={styles.dialogContent} keyboardShouldPersistTaps="handled">
@@ -288,9 +300,11 @@ export default function WalletScreen({ role, user, wallet = {}, withdrawals = []
 }
 
 const styles = StyleSheet.create({
+  quickAction: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 14 },
+  actionIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   resellerBalance: {
-    backgroundColor: "#352287",
-    ...sellerGradient("#2b225f, #4932a4 55%, #6630a0"),
+    backgroundColor: resellerPalette.hero.deep,
+    ...sellerGradient(resellerPalette.hero.gradient),
     borderRadius: 20,
     padding: 17,
     gap: 12,
@@ -304,8 +318,8 @@ const styles = StyleSheet.create({
   activityIcon: { backgroundColor: "#dbe9ff" },
   creditedRow: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#ffffff20", padding: 11, borderRadius: 10 },
   creditedValue: { color: "#fff", fontWeight: "800", textAlign: "right", flexShrink: 1 },
-  resellerWithdrawal: { backgroundColor: "#f7efff", borderColor: "#e7d4fa" },
-  resellerActivity: { backgroundColor: "#edf5ff", borderColor: "#d4e5fa" },
+  resellerWithdrawal: { backgroundColor: resellerPalette.violet.backgroundColor, borderColor: "#e7d4fa" },
+  resellerActivity: { backgroundColor: resellerPalette.blue.backgroundColor, borderColor: "#d4e5fa" },
   resellerActivityTitle: { color: walletBlue, flexShrink: 1 },
   resellerEmpty: { padding: 16, gap: 6, alignItems: "center", backgroundColor: "#f8fbff", borderRadius: 12 },
   resellerEmptyTitle: { color: walletBlue, fontWeight: "800", textAlign: "center" },

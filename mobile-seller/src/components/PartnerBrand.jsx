@@ -43,7 +43,7 @@ export function PartnerLogo({ style, settings }) {
 
 export function BrandBackdrop({ palette = accessColors.seller, style, children }) {
   return (
-    <View style={[styles.backdrop, { backgroundColor: palette.deep }, sellerGradient(palette.gradient), style]}>
+    <View style={[styles.backdrop, { backgroundColor: palette.deep }, palette.gradient && sellerGradient(palette.gradient), style]}>
       <View pointerEvents="none" style={styles.ring} />
       <View pointerEvents="none" style={styles.innerRing} />
       {children}

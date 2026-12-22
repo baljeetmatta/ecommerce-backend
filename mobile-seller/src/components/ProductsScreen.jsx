@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 import { Image, Linking, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/Typography";
 import { Button, DataRow, EmptyState, Field, Notice, SelectMenu } from "@/components/Ui";
-import { formatMoney, publicUrl, shareProductImage } from "@/lib/api";
-import { colors, portalPanel } from "@/theme";
+import { formatMoney, productThumbnail, publicUrl, shareProductImage } from "@/lib/api";
+import { colors, portalPanel, resellerPalette, taskTones } from "@/theme";
 import ProductEditorScreen from "@/screens/ProductEditorScreen";
 
 const filters = [["all", "All products"], ["approved", "Approved"], ["active", "Active"], ["low-stock", "Low stock"], ["out-of-stock", "Out of stock"]];
+const productFilterIcons = { all: "layers-outline", approved: "shield-checkmark-outline", active: "eye-outline", "low-stock": "warning-outline", "out-of-stock": "close-circle-outline" };
+const productFilterTones = { all: taskTones.violet, approved: taskTones.emerald, active: taskTones.blue, "low-stock": taskTones.amber, "out-of-stock": taskTones.red };
 const stockValue = product => Number(product.stock || 0);
 const matchesFilter = (product, filter) => {
   if (filter === "approved") return product.approvalStatus === "approved";
@@ -43,11 +45,25 @@ function ListingAction({ label, onPress, disabled, accessibilityLabel, visibilit
   </Pressable>;
 }
 
+function ProductFact({ label, icon, tone, children }) {
+  return <View style={[styles.fact, styles.listingFact, { backgroundColor: tone.backgroundColor }]}>
+    <View style={styles.factLabel}>
+      <Ionicons name={icon} size={15} color={tone.color} />
+      <Text style={[styles.small, { color: tone.color }]}>{label}</Text>
+    </View>
+    {children}
+  </View>;
+}
+
+const stockAppearance = product => matchesFilter(product, "out-of-stock") ? taskTones.red
+    : matchesFilter(product, "low-stock") ? taskTones.amber : taskTones.blue;
+
 function SellerProductCard({ product, categories, busy, onView, onEdit, onToggle }) {
   const enabled = product.sellerEnabled !== false;
+  const stockTone = stockAppearance(product);
   return <View style={styles.product}>
     <View style={styles.productTop}>
-      <ProductImage key={product.mainImage} source={product.mainImage || product.media?.find(item => item.type === "image")?.url} style={styles.thumbnail} />
+      <ProductImage key={product.mainImage} source={shareProductImage(product)} style={styles.thumbnail} />
       <View style={styles.flex}>
         <Text style={styles.productName}>{product.name}</Text>
         <Text style={styles.small}>SKU {product.sku || "—"}</Text>
@@ -55,9 +71,15 @@ function SellerProductCard({ product, categories, busy, onView, onEdit, onToggle
       </View>
     </View>
     <View style={styles.facts}>
-      <View style={styles.fact}><Text style={styles.small}>Stock</Text><Text style={styles.strong}>{product.isStockManageable ? product.stock ?? 0 : "Not managed"}</Text></View>
-      <View style={styles.fact}><Text style={styles.small}>Price</Text><Text style={styles.price}>{formatMoney(product.offerPrice || product.price)}</Text></View>
-      <View style={styles.fact}><Text style={styles.small}>Approval</Text><Approval product={product} /></View>
+      <ProductFact label="Stock" icon="cube-outline" tone={stockTone}>
+        <Text style={[styles.strong, { color: stockTone.color }]}>{product.isStockManageable ? product.stock ?? 0 : "Not managed"}</Text>
+      </ProductFact>
+      <ProductFact label="Price" icon="pricetag-outline" tone={taskTones.emerald}>
+        <Text style={[styles.price, { color: taskTones.emerald.color }]}>{formatMoney(product.offerPrice || product.price)}</Text>
+      </ProductFact>
+      <ProductFact label="Approval" icon="shield-checkmark-outline" tone={taskTones.violet}>
+        <Approval product={product} />
+      </ProductFact>
     </View>
     {!!product.approvalNote && <Text style={styles.approvalNote}>{product.approvalNote}</Text>}
     <View style={styles.actions}>
@@ -84,10 +106,10 @@ function SellerProductTable({ products, categories, busy, onView, onEdit, onTogg
     {products.map(product => {
       const enabled = product.sellerEnabled !== false;
       return <View key={product._id} style={styles.tableRow}>
-        <View style={cellWidth(65)}><ProductImage key={product.mainImage} source={product.mainImage || product.media?.find(item => item.type === "image")?.url} style={styles.thumbnail} /></View>
+        <View style={cellWidth(65)}><ProductImage key={product.mainImage} source={shareProductImage(product)} style={styles.thumbnail} /></View>
         <View style={cellWidth(1.7)}><Text style={styles.productName}>{product.name}</Text><Text style={styles.small}>SKU {product.sku || "—"}</Text></View>
         <Text style={[styles.small, cellWidth(1.3)]}>{categoriesLabel(product, categories)}</Text>
-        <Text style={[styles.strong, cellWidth(0.7)]}>{product.isStockManageable ? product.stock ?? 0 : "Not managed"}</Text>
+        <Text style={[styles.strong, cellWidth(0.7), { color: stockAppearance(product).color }]}>{product.isStockManageable ? product.stock ?? 0 : "Not managed"}</Text>
         <Text style={[styles.price, cellWidth(0.85)]}>{formatMoney(product.offerPrice || product.price)}</Text>
         <View style={cellWidth(1)}><Approval product={product} />{!!product.approvalNote && <Text style={styles.approvalNote}>{product.approvalNote}</Text>}</View>
         <View style={cellWidth(86)}><ListingAction label={enabled ? "Active" : "Inactive"} visibility={enabled} accessibilityLabel={`Store visibility for ${product.name}, ${enabled ? "active. Pause listing" : "inactive. Enable listing"}`} onPress={() => onToggle(product._id, !enabled)} disabled={busy} /></View>
@@ -109,16 +131,16 @@ function SellerProductDetails({ product, categories, busy, onBack, onEdit, onEng
     ["HSN code", product.hsnCode], ["Brand / Manufacturer", product.manufacturerBrand],
     ["Price", formatMoney(product.price)], ["Offer price", formatMoney(product.offerPrice || product.price)],
     ["Tax", product.taxCategory?.name ? `${product.taxCategory.name} (${product.taxCategory.rate}%)` : "None"],
-    ["Stock", product.isStockManageable ? product.stock ?? 0 : "Not managed"],
+    ["Stock", product.isStockManageable ? product.stock ?? 0 : "Not managed", stockAppearance(product)],
     ["Actual weight", product.actualWeight && `${product.actualWeight} ${product.weightUnit || "kg"}`],
     ["Volumetric weight", product.volumetricWeight && `${product.volumetricWeight} kg`],
     ...dimensions.map(([label, value]) => [label, value && `${value} ${product.dimensionUnit || "cm"}`]),
     ["Warranty", product.warranty], ["Approval", approvalLabel(product)],
-    ["Store visibility", product.sellerEnabled !== false ? "Enabled" : "Disabled"],
+    ["Store visibility", product.sellerEnabled !== false ? "Enabled" : "Disabled", product.sellerEnabled !== false ? taskTones.emerald : taskTones.red],
   ].filter(([, value]) => value != null && value !== "");
   return <View style={styles.stack}>
     <View style={styles.actions}>
-      <ListingAction label="Back to products" onPress={onBack} />
+      <ListingAction label="← Back to products" onPress={onBack} />
       <ListingAction label="Edit product" onPress={onEdit} disabled={busy} />
       <ListingAction label="Engagement" onPress={onEngagement} />
     </View>
@@ -126,9 +148,9 @@ function SellerProductDetails({ product, categories, busy, onBack, onEdit, onEng
       <Text style={styles.small}>Product details</Text>
       <Text accessibilityRole="header" style={styles.title}>{product.name}</Text>
       {!!product.shortDescription && <Text style={styles.muted}>{product.shortDescription}</Text>}
-      {!!product.mainImage && <ProductImage key={product.mainImage} source={product.mainImage} style={styles.image} />}
+      {!!shareProductImage(product) && <ProductImage key={shareProductImage(product)} source={shareProductImage(product)} style={styles.image} />}
       <View style={styles.detailGrid}>
-        {details.map(([label, value]) => <View key={label} style={styles.detailFact}><Text style={styles.small}>{label}</Text><Text style={styles.strong}>{value}</Text></View>)}
+        {details.map(([label, value, tone]) => <View key={label} style={styles.detailFact}><Text style={styles.small}>{label}</Text>{label === "Approval" ? <Approval product={product} /> : <Text style={[styles.strong, tone && { color: tone.color }]}>{value}</Text>}</View>)}
       </View>
       <Text style={styles.productName}>Detailed description</Text>
       <Text style={styles.muted}>{product.detailedDescription || "No detailed description added."}</Text>
@@ -138,7 +160,7 @@ function SellerProductDetails({ product, categories, busy, onBack, onEdit, onEng
           <Text style={styles.strong}>{option.name}</Text><Text style={styles.small}>{option.values?.join(", ")}</Text>
         </View>)}
       </View>}
-      {!!product.variants?.length && product.variants.map((variant, index) => <DataRow key={variant._id || index} title={variant.sku} subtitle={`Stock ${variant.stock ?? "—"}`} right={formatMoney(variant.price)} />)}
+      {!!product.variants?.length && product.variants.map((variant, index) => <DataRow key={variant._id || index} image={productThumbnail(variant) || productThumbnail(product)} title={variant.sku} subtitle={`Stock ${variant.stock ?? "—"}`} right={formatMoney(variant.price)} />)}
       {!!images.length && <View style={styles.stack}>
         <Text style={styles.productName}>Product images</Text>
         <View style={styles.gallery}>{images.map(url => <ProductImage key={url} source={url} style={styles.galleryImage} />)}</View>
@@ -163,12 +185,12 @@ export default function ProductsScreen({ role, products = [], links = [], option
   const open = (next, id = null) => {
     setMode(next);
     setSelected(id);
-    onDetailChange?.(next === "list" ? null : () => open("list"));
+    onDetailChange?.(next === "list" ? null : () => open("list"), next === "detail");
     scrollToTop?.();
   };
 
   useEffect(() => {
-    if (initialMode === "create") onDetailChange?.(() => open("list"));
+    if (initialMode === "create") onDetailChange?.(() => open("list"), false);
   }, [initialMode]);
 
   if (role === "seller" && (mode === "create" || (mode === "edit" && product))) {
@@ -187,7 +209,7 @@ export default function ProductsScreen({ role, products = [], links = [], option
       <Text style={styles.muted}>Search inventory and manage approved or active listings.</Text>
       <View style={wide ? styles.toolbarWide : styles.stack}>
         <View style={wide && styles.flex}><Field label="Search products" placeholder="Search product name or SKU" icon="search-outline" value={query} onChangeText={setQuery} /></View>
-        <View style={wide && styles.filterWide}><SelectMenu label="Product filter" options={filters} value={filter} onChange={setFilter} /></View>
+        <View style={wide && styles.filterWide}><SelectMenu label="Product filter" options={filters} value={filter} onChange={setFilter} icon="filter-outline" optionColors={productFilterTones} optionIcons={productFilterIcons} /></View>
         <View style={wide && styles.addWide}><Button title="Add product" icon="add-outline" onPress={() => open("create")} /></View>
       </View>
     </View>
@@ -201,8 +223,6 @@ export default function ProductsScreen({ role, products = [], links = [], option
   return <ResellerCatalog products={products} links={links} query={query} setQuery={setQuery}
     availableWidth={availableWidth} onNavigate={onNavigate} />;
 }
-
-const catalogAccent = "#6f4e37";
 
 function ResellerCatalog({ products, links, query, setQuery, availableWidth, onNavigate }) {
   const byId = new Map(products.map(product => [String(product._id), product]));
@@ -226,7 +246,7 @@ function ResellerCatalog({ products, links, query, setQuery, availableWidth, onN
           <Text accessibilityRole="header" style={styles.title}>My Products</Text>
           <Text style={styles.muted}>Products you have added to your reseller catalog.</Text>
         </View>
-        <Button title="Add Product" icon="add-outline" color={catalogAccent} onPress={addProduct} />
+        <Button title="Add Product" icon="add-outline" onPress={addProduct} />
       </View>
       {catalog.size ? <>
         <Field label="Search products" placeholder="Product name or SKU" icon="search-outline" value={query} onChangeText={setQuery} />
@@ -243,19 +263,19 @@ function ResellerCatalog({ products, links, query, setQuery, availableWidth, onN
                   <Text style={styles.catalogTitle}>{name}</Text>
                   <Text style={styles.muted}>Base price {formatMoney(base)}</Text>
                   <View style={styles.catalogPrices}>
-                    {[["Your margin", link.margin], ["Customer price", link.customerPrice]].map(([label, value]) => (
-                      <View key={label} style={styles.fact}>
-                        <Text style={styles.small}>{label}</Text>
-                        <Text style={styles.price}>{formatMoney(value)}</Text>
+                    {[["Your margin", link.margin, resellerPalette.blue], ["Customer price", link.customerPrice, resellerPalette.gold]].map(([label, value, tone]) => (
+                      <View key={label} style={[styles.fact, styles.listingFact, { backgroundColor: tone.backgroundColor }]}>
+                        <Text style={[styles.small, { color: tone.color }]}>{label}</Text>
+                        <Text style={[styles.price, { color: tone.color }]}>{formatMoney(value)}</Text>
                       </View>
                     ))}
                   </View>
                   <View style={styles.catalogActions}>
-                    <Button title="Product details" outline color={catalogAccent} disabled={!available}
+                    <Button title="Product details" outline tone={resellerPalette.blue} disabled={!available}
                       onPress={() => onNavigate("add", { productId: id, linkId: link._id })} />
-                    <Button title="Engagement" icon="stats-chart-outline" outline color={catalogAccent} disabled={!available}
+                    <Button title="Engagement" icon="stats-chart-outline" outline tone={resellerPalette.violet} disabled={!available}
                       onPress={() => onNavigate("engagement", { productId: id })} />
-                    <Button title="Share" icon="share-social-outline" color={catalogAccent}
+                    <Button title="Share" icon="share-social-outline"
                       onPress={() => onNavigate("add", { productId: id, linkId: link._id, share: true })} />
                   </View>
                 </View>
@@ -266,7 +286,7 @@ function ResellerCatalog({ products, links, query, setQuery, availableWidth, onN
         {!matches.length && <EmptyState title="No matching products" icon="search-outline" />}
       </> : <View style={styles.catalogEmpty}>
         <EmptyState title="Your catalog is empty" detail="Select an HRS Basket product, set your margin, and create its share link." icon="bag-handle-outline" />
-        <Button title="Add your first product" icon="add-outline" color={catalogAccent} onPress={addProduct} />
+        <Button title="Add your first product" icon="add-outline" onPress={addProduct} />
       </View>}
     </View>
   );
@@ -280,7 +300,7 @@ const styles = StyleSheet.create({
   catalogImage: { width: "100%", height: 190, backgroundColor: "#fafbfc" },
   catalogCardBody: { padding: 16, gap: 8, flex: 1 },
   catalogLabel: { color: "#1263aa", fontSize: 10, letterSpacing: 0.6, fontWeight: "900" },
-  catalogTitle: { color: colors.ink, fontSize: 16, fontWeight: "850" },
+  catalogTitle: { color: resellerPalette.violet.color, fontSize: 16, fontWeight: "850" },
   catalogPrices: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6, paddingVertical: 6, flexGrow: 1 },
   catalogActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   catalogEmpty: { ...portalPanel, alignItems: "center", justifyContent: "center", padding: 20, borderStyle: "dashed" },
@@ -303,6 +323,8 @@ const styles = StyleSheet.create({
   price: { color: colors.ink, fontSize: 14, fontWeight: "800" },
   facts: { flexDirection: "row", flexWrap: "wrap", gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, paddingVertical: 10 },
   fact: { flexGrow: 1, gap: 4 },
+  listingFact: { padding: 8, borderRadius: 8 },
+  factLabel: { flexDirection: "row", alignItems: "center", gap: 4 },
   thumbnail: { width: 60, height: 60, borderRadius: 8, backgroundColor: colors.imageSurface },
   image: { width: "100%", height: 200, borderRadius: 9, backgroundColor: colors.imageSurface },
   imageFallback: { justifyContent: "center", alignItems: "center", gap: 2 },

@@ -6,10 +6,11 @@ import { SellerOrderChart, SellerSalesChart } from "@/components/SellerDashboard
 import { SellerReferralCard } from "@/screens/ReferralsScreen";
 import Announcements from "@/components/Announcements";
 import { Button, DataRow, Notice, SelectChips } from "@/components/Ui";
-import { api, formatMoney, publicUrl } from "@/lib/api";
+import { orderStatusAppearance } from "@/lib/orderAppearance";
+import { api, formatMoney, productThumbnail, publicUrl } from "@/lib/api";
 import { isReturn, orderPaymentMode } from "@/lib/business.mjs";
 import { countsAsSale, resellerSalesSeries, resellerSetup, resellerTopProducts, sellerSetup, sum } from "@/lib/dashboard.mjs";
-import { colors, dashboardTones, portalPanel, taskTones, usePartnerTheme } from "@/theme";
+import { colors, dashboardTones, portalPanel, resellerPalette, taskTones, usePartnerTheme } from "@/theme";
 
 const dateLabel = (value, year = false) => {
   const date = new Date(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
@@ -23,6 +24,7 @@ const sellerActions = [
   ["Manage Returns", "return-up-back-outline", "returns"], ["Withdraw", "cash-outline", "wallet"],
   ["Payouts", "wallet-outline", "payouts"], ["Reports", "bar-chart-outline", "reports"],
   ["Marketing", "megaphone-outline", "marketing"], ["Support", "headset-outline", "support"],
+  ["Product Engagement", "stats-chart-outline", "engagement"],
 ];
 const resellerActions = [
   ["Set Margin", "pricetag-outline", "add"], ["Share Product", "share-social-outline", "links"],
@@ -31,28 +33,15 @@ const resellerActions = [
 ];
 
 const sellerMetricTones = ["blue", "emerald", "violet", "teal", "amber", "rose"];
-const resellerMetricTones = ["blue", "emerald", "amber", "violet", "blue", "emerald", "rose", "amber"];
+const resellerMetricTones = ["blue", "rose", "amber", "violet", "blue", "violet", "rose", "amber"];
 const resellerSalesPeriods = { 7: taskTones.blue, 30: taskTones.violet, 90: taskTones.rose };
 const quickTones = ["violet", "blue", "rose", "emerald", "teal", "amber"];
 
 const rowTone = name => ({color:dashboardTones[name].ink, backgroundColor:dashboardTones[name].tint});
-const statusColors = ["#31b94f","#31b94f","#54a6df","#54a6df","#ff8b25","#f23f83","#8431d9","#b86616"];
+
 const verifiedTone = {color:"#15944e", backgroundColor:"#e4f8ea"};
 const pendingTone = {color:"#a7750b", backgroundColor:"#fff2d5"};
 const gradient = value => Platform.select({web:{backgroundImage:value}, default:{experimental_backgroundImage:value}});
-
-function orderTone(status, seller) {
-  if (!seller) {
-    if (status === "Delivered") return {color:"#168b45", backgroundColor:"#e7f7ed"};
-    if (status === "Shipped") return {color:"#0768d6", backgroundColor:"#e8f2ff"};
-    return {color:"#b26600", backgroundColor:"#fff0d8"};
-  }
-  if (/^delivered$|^completed$/i.test(status)) return {color:"#168f4c", backgroundColor:"#e6f8ea"};
-  if (/^shipped$|^processing$|^ready to/i.test(status)) return {color:"#246bc1", backgroundColor:"#e8f2ff"};
-  if (/cancel|reject|fail/i.test(status)) return {color:"#d83c60", backgroundColor:"#ffe8ed"};
-  if (/return|rto|refund/i.test(status)) return {color:"#b86616", backgroundColor:"#fff0e1"};
-  return {color:"#a97b12", backgroundColor:"#fff2ce"};
-}
 
 function AccountSummary({ account, seller, onNavigate }) {
   const name = seller ? account.name || account.companyName : account.fullName || account.name;
@@ -238,16 +227,26 @@ function Metrics({ cards, seller, onNavigate }) {
 }
 
 function SalesOverview({ seller, data, orders }) {
-  const theme = usePartnerTheme();
   const [period, setPeriod] = useState(seller ? 7 : 30);
   const points = seller ? (data.salesSeries || []).slice(-period) : resellerSalesSeries(orders, period);
   const total = sum(points, point => point.sales);
   const count = sum(points, point => point.orders);
   const max = Math.max(1, ...points.map(point => point.sales));
   return <Panel title="Sales Overview" icon="trending-up-outline" tone={seller ? "violet" : "rose"} style={!seller && styles.resellerSales}>
-    <SelectChips label="Sales period" options={seller ? [[7,"This Week"],[30,"This Month"]] : [[7,"7 Days"],[30,"30 Days"],[90,"90 Days"]]} value={period} onChange={setPeriod} optionColors={seller ? undefined : resellerSalesPeriods} />
-    <Text style={[styles.value, {color:seller ? theme.primaryDark : resellerSalesPeriods[period].color}]}>{formatMoney(total)}</Text>
-    {seller && <Text style={styles.muted}>{count} seller orders · Avg {formatMoney(total / Math.max(1, count))}</Text>}
+    <SelectChips label="Sales period" options={seller ? [[7,"This Week"],[30,"This Month"]] : [[7,"7 Days"],[30,"30 Days"],[90,"90 Days"]]} value={period} onChange={setPeriod} optionColors={resellerSalesPeriods} optionIcons={{ 7: "calendar-outline", 30: "calendar-number-outline", 90: "stats-chart-outline" }} />
+    {seller ? <View style={styles.salesMetrics}>
+      {[
+        ["Total sales", formatMoney(total), "cash-outline", taskTones.emerald],
+        ["Seller orders", count, "receipt-outline", taskTones.blue],
+        ["Average order", formatMoney(total / Math.max(1, count)), "calculator-outline", taskTones.amber],
+      ].map(([label, value, icon, tone]) => <View key={label} style={[styles.salesMetric, { backgroundColor: tone.backgroundColor }]}>
+        <View style={styles.salesMetricLabel}>
+          <Ionicons name={icon} size={16} color={tone.color} />
+          <Text style={[styles.muted, { color: tone.color }]}>{label}</Text>
+        </View>
+        <Text style={[styles.salesMetricValue, { color: tone.color }]}>{value}</Text>
+      </View>)}
+    </View> : <Text style={[styles.value, { color: resellerSalesPeriods[period].color }]}>{formatMoney(total)}</Text>}
     {seller ? <SellerSalesChart points={points} accessibilityLabel={`Sales overview, ${formatMoney(total)} over ${period} days`} /> : <View accessibilityLabel={`Sales overview, ${formatMoney(total)} over ${period} days`} style={[styles.chart, {backgroundColor:resellerSalesPeriods[period].backgroundColor}]}>
       {points.map(point => <View key={point.date} style={[styles.bar, {height:`${Math.max(2, point.sales / max * 100)}%`, backgroundColor:point.sales ? resellerSalesPeriods[period].color : dashboardTones.violet.border}]} />)}
     </View>}
@@ -326,7 +325,7 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
         const onPress = () => onNavigate("orders", {orderId:order._id});
         const date = dateLabel(order.createdAt, true);
         if (!seller) return <DataRow key={key} title={order.orderNumber} subtitle={date}
-          status={order.status} statusStyle={[styles.status, orderTone(order.status, false)]}
+          status={order.status} statusStyle={[styles.status, orderStatusAppearance(order.status).tone]}
           right={formatMoney(order.grandTotal)} icon="receipt-outline" onPress={onPress} />;
 
         const status = order.items?.[0]?.sellerStatus || order.status;
@@ -353,7 +352,7 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
               <Text style={styles.recentOrderValue}>{formatMoney(amount)}</Text>
               <Text style={[styles.status, cod ? styles.recentOrderCod : styles.recentOrderPrepaid]}>{cod ? "COD" : "Prepaid"}</Text>
             </View>
-            {!!status && <Text style={[styles.status, orderTone(status, true), styles.recentOrderStatus]}>{status}</Text>}
+            {!!status && <Text style={[styles.status, orderStatusAppearance(status).tone, styles.recentOrderStatus]}>{status}</Text>}
           </View>
         </Pressable>;
       })}
@@ -395,7 +394,7 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
     <SalesOverview seller={seller} data={dashboard} orders={orders} />
     {seller ? <Panel title="Order Status" icon="pie-chart-outline" tone="blue">
       <SellerOrderChart total={dashboard.ordersCount || 0} onNavigate={onNavigate}
-        rows={sellerStatuses.map((status, index) => [status, counts[status], statusColors[index], "orders", {tab:"all", status: status === "Ready to Ship" && !dashboard.orderStatus?.[status] ? "Ready to Dispatch" : status}])} />
+        rows={sellerStatuses.map(status => [status, counts[status], orderStatusAppearance(status).tone.color, "orders", {tab:"all", status: status === "Ready to Ship" && !dashboard.orderStatus?.[status] ? "Ready to Dispatch" : status}])} />
     </Panel>
       : <Breakdown title="Earnings Summary" total={sum(earnings, row => row[1])} rows={earnings} money />}
     {seller && <Panel title="Store Summary" icon="storefront-outline" tone="teal" action="View Products" onAction={() => onNavigate("products")}>
@@ -414,7 +413,7 @@ export default function DashboardScreen({ role, user, dashboard = {}, orders = [
     <Panel title="Top Selling Products" icon="trophy-outline" tone="amber" style={!seller && styles.resellerTopProducts} action="View All" actionColor={seller ? undefined : dashboardTones.amber.ink} onAction={() => onNavigate(seller ? "products" : "performance")}>
       {top.map(product => <DataRow key={product._id || product.name} title={product.name}
         subtitle={seller ? `${product.units || 0} units · ${product.orders || 0} orders` : `Sold: ${product.units}`}
-        image={product.mainImage || (!seller && products.find(entry => entry.name === product.name)?.mainImage)}
+        image={productThumbnail(product) || productThumbnail(products.find(entry => product._id ? entry._id === product._id : entry.name === product.name))}
         right={seller ? formatMoney(product.sales) : undefined} />)}
       {!top.length && <Text style={styles.muted}>Top products will appear after your first orders.</Text>}
     </Panel>
@@ -509,7 +508,7 @@ const styles = StyleSheet.create({
   resellerEarnings:{backgroundColor:"#fbf7ff", borderColor:dashboardTones.violet.border},
   resellerOrders:{backgroundColor:"#f5f8ff", borderColor:dashboardTones.blue.border},
   resellerTopProducts:{backgroundColor:"#fffaf0", borderColor:dashboardTones.amber.border},
-  resellerPromo:{borderWidth:0, backgroundColor:"#5525a5", ...gradient("linear-gradient(110deg, #5525a5, #a13464)")},
+  resellerPromo:{borderWidth:0, backgroundColor:resellerPalette.hero.deep, ...gradient(`linear-gradient(110deg, ${resellerPalette.hero.gradient})`)},
   inverseText:{color:"#fff"},
   promoAction:{backgroundColor:"#fff", borderRadius:6, paddingHorizontal:8},
   accountCopy:{flex:1, gap:5},
@@ -537,7 +536,11 @@ const styles = StyleSheet.create({
   metricIcon:{width:34, height:34, borderRadius:10, alignItems:"center", justifyContent:"center"},
   pressed:{opacity:0.78},
   value:{fontSize:21, color:colors.ink, fontWeight:"900"},
-  chart:{flexDirection:"row", gap:2, height:108, alignItems:"flex-end", borderRadius:10, paddingHorizontal:6, backgroundColor:"#f0faf7", borderBottomWidth:1, borderColor:colors.line},
+  salesMetrics: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  salesMetric: { flexGrow: 1, padding: 9, borderRadius: 9, gap: 4 },
+  salesMetricLabel: { flexDirection: "row", alignItems: "center", gap: 5 },
+  salesMetricValue: { fontSize: 17, fontWeight: "900" },
+  chart:{flexDirection:"row", gap:2, height:108, alignItems:"flex-end", borderRadius:10, paddingHorizontal:6, backgroundColor:resellerPalette.blue.backgroundColor, borderBottomWidth:1, borderColor:colors.line},
   bar:{flex:1, borderTopLeftRadius:3, borderTopRightRadius:3},
   segments:{flexDirection:"row", height:9, borderRadius:5, overflow:"hidden", backgroundColor:colors.line},
   breakdown:{flexDirection:"row", alignItems:"center", gap:8, minHeight:28},

@@ -1,12 +1,12 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import ShareLinkCard, { LinkHero } from "@/components/ShareLinkCard";
 import { Button, DataRow, EmptyState, Field } from "@/components/Ui";
 import { formatMoney, linkUrl, publicUrl, shareProductImage } from "@/lib/api";
-import { colors, portalPanel } from "@/theme";
+import { taskTones, colors, portalPanel, resellerPalette } from "@/theme";
 
-const shareHeroPalette = { deep: "#39146e", gradient: "#39146e, #6632b4 55%, #a13464" };
 
 export function SellingLinkCard({ link, product = link.product }) {
   const title = product?.name || "Shared product";
@@ -34,9 +34,14 @@ function SellerLinks({ user, products, onNavigate }) {
   return (
     <View style={styles.stack}>
       <LinkHero role="seller" title="Seller links" icon="storefront-outline" description="Share your storefront or send customers straight to a product." />
-      {storeUrl && <ShareLinkCard title={user.companyName || "My storefront"} description="Public storefront" icon="storefront-outline" url={storeUrl} whatsapp />}
+      {storeUrl && <View style={styles.storefront}>
+        <ShareLinkCard title={user.companyName || "My storefront"} description="Public storefront" headingTone={taskTones.teal} icon="storefront-outline" url={storeUrl} whatsapp />
+      </View>}
       <View style={styles.panel}>
-        <Text accessibilityRole="header" style={styles.heading}>Product link</Text>
+        <View style={styles.sectionHeading}>
+          <Ionicons name="cube-outline" size={22} color={taskTones.violet.color} />
+          <Text accessibilityRole="header" style={styles.heading}>Product links</Text>
+        </View>
         {product ? (
           <>
             <ShareLinkCard
@@ -59,7 +64,7 @@ function SellerLinks({ user, products, onNavigate }) {
           </>
         )}
       </View>
-      <Button title="Seller referral link" icon="people-outline" outline onPress={() => onNavigate("referrals")} />
+      <DataRow title="Seller referral link" icon="people-outline" tone={taskTones.blue} onPress={() => onNavigate("referrals")} />
     </View>
   );
 }
@@ -69,8 +74,8 @@ export default function LinksScreen({ role, user, products = [], links = [], onN
 
   return (
     <View style={styles.stack}>
-      <LinkHero palette={shareHeroPalette} title="Share & earn" description="Set your margin and create a selling link to share with customers." icon="share-social-outline" />
-      <Button title="Create selling link" icon="add-circle-outline" color={colors.button} onPress={() => onNavigate("add")} />
+      <LinkHero palette={resellerPalette.hero} title="Share & earn" description="Set your margin and create a selling link to share with customers." icon="share-social-outline" />
+      <Button title="Create selling link" icon="add-circle-outline" onPress={() => onNavigate("add")} />
       <Text accessibilityRole="header" style={styles.heading}>Your selling links ({links.length})</Text>
       {links.map(link => <SellingLinkCard key={link._id} link={link} />)}
       {!links.length && <EmptyState title="No selling links yet" detail="Choose a catalogue product to create your first link." icon="link-outline" />}
@@ -79,6 +84,8 @@ export default function LinksScreen({ role, user, products = [], links = [], onN
 }
 
 const styles = StyleSheet.create({
+  storefront: { backgroundColor: taskTones.teal.backgroundColor, padding: 5, borderRadius: 16 },
+  sectionHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
   stack: { gap: 14 },
   panel: { ...portalPanel, padding: 14, gap: 10 },
   heading: { color: colors.ink, fontSize: 18, fontWeight: "900" },

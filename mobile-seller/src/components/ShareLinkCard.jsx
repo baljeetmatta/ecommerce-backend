@@ -6,7 +6,7 @@ import { Text } from "@/components/Typography";
 import { BrandBackdrop } from "@/components/PartnerBrand";
 import { Notice } from "@/components/Ui";
 import { publicUrl } from "@/lib/api";
-import { accessColors, colors, portalPanel, usePartnerTheme } from "@/theme";
+import { accessColors, colors, portalPanel, resellerPalette, usePartnerTheme } from "@/theme";
 
 export function LinkHero({ role, palette = accessColors[role], title, description, icon = "link-outline", children }) {
   return (
@@ -19,10 +19,10 @@ export function LinkHero({ role, palette = accessColors[role], title, descriptio
   );
 }
 
-export default function ShareLinkCard({ title, description, url, message, icon = "link-outline", image, stats = [], whatsapp = false, selling = false }) {
+export default function ShareLinkCard({ title, description, url, message, icon = "link-outline", image, stats = [], whatsapp = false, selling = false, headingTone }) {
   const theme = usePartnerTheme();
   const accent = selling
-    ? { soft: colors.primarySoft, ink: colors.primaryDark, icon: colors.primary, copy: "#244d93", share: "#a13464" }
+    ? { soft: resellerPalette.violet.backgroundColor, ink: resellerPalette.violet.color, icon: resellerPalette.violet.color, copy: resellerPalette.blue.color, share: resellerPalette.rose.color }
     : { soft: theme.primarySoft, ink: theme.primaryDark, icon: theme.primary, copy: theme.primaryDark, share: theme.button };
   const [feedback, setFeedback] = useState(null);
   const result = feedback?.url === url ? feedback : null;
@@ -51,12 +51,12 @@ export default function ShareLinkCard({ title, description, url, message, icon =
   return (
     <View style={[styles.card, { borderColor: accent.soft }]}>
       <View style={styles.heading}>
-        <View style={[styles.icon, { backgroundColor: accent.soft }]}>
-          {image ? <Image source={{ uri: publicUrl(image) }} style={styles.image} /> : <Ionicons name={icon} size={22} color={accent.icon} />}
+        <View style={[styles.icon, { backgroundColor: headingTone?.backgroundColor || accent.soft }]}>
+          {image ? <Image source={{ uri: publicUrl(image) }} style={styles.image} /> : <Ionicons name={icon} size={22} color={headingTone?.color || accent.icon} />}
         </View>
         <View style={styles.body}>
-          <Text style={[styles.title, selling && styles.sellingTitle]}>{title}</Text>
-          {!!description && <Text style={styles.description}>{description}</Text>}
+          <Text style={[styles.title, selling && styles.sellingTitle, headingTone && { color: headingTone.color }]}>{title}</Text>
+          {!!description && <Text style={[styles.description, headingTone && { color: headingTone.color }]}>{description}</Text>}
         </View>
       </View>
       {!!stats.length && (
@@ -96,8 +96,8 @@ export default function ShareLinkCard({ title, description, url, message, icon =
 }
 
 const statColors = {
-  gold: { background: { backgroundColor: "#fff5d9" }, ink: { color: "#70420c" } },
-  blue: { background: { backgroundColor: "#eaf2ff" }, ink: { color: "#244d93" } },
+  gold: { background: { backgroundColor: resellerPalette.gold.backgroundColor }, ink: { color: resellerPalette.gold.color } },
+  blue: { background: { backgroundColor: resellerPalette.blue.backgroundColor }, ink: { color: resellerPalette.blue.color } },
 };
 
 const styles = StyleSheet.create({
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   image: { width: "100%", height: "100%", resizeMode: "contain" },
   body: { flex: 1, gap: 3 },
   title: { color: colors.ink, fontSize: 17, fontWeight: "900" },
-  sellingTitle: { color: colors.primaryDark },
+  sellingTitle: { color: resellerPalette.violet.color },
   description: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   stat: { flexGrow: 1, padding: 9, borderRadius: 9, backgroundColor: colors.canvas, gap: 3 },
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   action: { flexGrow: 1, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: 9, paddingHorizontal: 9, gap: 5 },
   actionText: { fontWeight: "800", fontSize: 13 },
-  sellingCopy: { backgroundColor: "#eaf2ff", borderColor: "#c9dcfa" },
+  sellingCopy: { backgroundColor: resellerPalette.blue.backgroundColor, borderColor: resellerPalette.blue.border },
   whatsapp: { backgroundColor: colors.successSoft, borderColor: colors.successSoft },
   pressed: { opacity: 0.7 },
   feedback: { color: colors.success, fontSize: 12, fontWeight: "700" },

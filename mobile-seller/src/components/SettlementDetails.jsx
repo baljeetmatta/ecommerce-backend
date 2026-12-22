@@ -4,7 +4,7 @@ import { Text } from "@/components/Typography";
 import { Button, DataRow, Notice } from "@/components/Ui";
 import { formatMoney, publicUrl } from "@/lib/api";
 import { orderItemThumbnail } from "@/lib/business.mjs";
-import { colors, portalPanel } from "@/theme";
+import { colors, portalPanel, taskTones } from "@/theme";
 
 const number = value => Number(value) || 0;
 const date = value => value ? new Date(value).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—";
@@ -19,6 +19,14 @@ const blockTones = {
   "Settlement Summary": { ink: "#0c684a", tint: "#e4f8ee", border: "#c3ecda", icon: "wallet-outline" },
 };
 
+function SettlementBadge({ settled }) {
+  const tone = settled ? taskTones.emerald : taskTones.amber;
+  return <View style={[styles.badge, { backgroundColor: tone.backgroundColor, borderColor: tone.color }]}>
+    <Ionicons name={settled ? "checkmark-circle" : "time"} color={tone.color} size={16} />
+    <Text style={{ color: tone.color, fontSize: 13, fontWeight: "800" }}>{settled ? "Completed" : "Pending"}</Text>
+  </View>;
+}
+
 function Block({ title, rows }) {
   const { ink, tint, border, icon } = blockTones[title];
   const gradient = `linear-gradient(145deg, #ffffff, ${tint} 88%)`;
@@ -32,7 +40,7 @@ function Block({ title, rows }) {
     </View>
     {rows.map(([label, value, tone]) => <View key={label} style={styles.row}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={[styles.value, tone === "debit" && styles.debit, tone === "credit" && styles.credit]}>{value}</Text>
+      {tone === "status" ? <SettlementBadge settled={value} /> : <Text style={[styles.value, tone === "debit" && styles.debit, tone === "credit" && styles.credit]}>{value}</Text>}
     </View>)}
   </View>;
 }
@@ -123,7 +131,7 @@ export default function SettlementDetails({ order, item, settlement, sellerShipp
             {!!margin && <Block title="Reseller margin" rows={[chargeRow("Reseller margin", margin)]} />}
             <NetSettlement received={received} deductions={deductions} net={net} />
             <Block title="Settlement Summary" rows={[
-              ["Settlement Status", settled ? "Completed" : "Pending"],
+              ["Settlement Status", settled, "status"],
               [settled ? "Settlement Date" : "Expected Settlement Date", date(settled ? settlement.settledAt : closesAt)],
               ["Destination", "Seller Wallet"],
             ]} />
@@ -148,7 +156,8 @@ const styles = StyleSheet.create({
   blockHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
   blockIcon: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   blockTitle: { flexShrink: 1 },
-  row: { flexDirection: "row", gap: 12 },
+  badge: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 16, borderWidth: 1 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
   label: { flexShrink: 1, color: colors.muted, fontSize: 13 },
   value: { marginLeft: "auto", color: colors.ink, fontWeight: "800", textAlign: "right", flexShrink: 0 },
   debit: { color: colors.danger },

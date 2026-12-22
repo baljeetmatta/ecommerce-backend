@@ -32,7 +32,7 @@ import ProductsScreen from "@/components/ProductsScreen";
 import WalletScreen from "@/components/WalletScreen";
 import { api, publicUrl, rowsFrom, setApiToken } from "@/lib/api";
 import { PartnerLogo } from "@/components/PartnerBrand";
-import { colors, sellerGradient, usePartnerTheme } from "@/theme";
+import { colors, resellerColors, sellerGradient, usePartnerTheme } from "@/theme";
 import { Notice } from "@/components/Ui";
 
 const emptyData = { dashboard: {}, products: [], orders: [], wallet: {}, transactions: [], withdrawals: [], referrals: {}, links: [], options: {} };
@@ -52,7 +52,12 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
   const detailBack = useRef(null);
   const scroll = useRef(null);
   const scrollToTop = () => scroll.current?.scrollTo({ y: 0, animated: false });
-  const onDetailChange = handler => { detailBack.current = handler; };
+  const history = useRef([]);
+  const [hasLocalBack, setHasLocalBack] = useState(false);
+  const onDetailChange = useCallback((handler, localButton = true) => {
+    detailBack.current = handler;
+    setHasLocalBack(Boolean(handler && localButton));
+  }, []);
   const [{screen, params}, setDestination] = useState({screen:"dashboard"});
   const [calculatorLauncher, setCalculatorLauncher] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -156,27 +161,42 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
     }
   }, [load, onLogout]);
 
-  const selectScreen = (next, options) => {
-    if (next === screen) detailBack.current?.();
-    detailBack.current = null;
-    setDestination({screen:next, params:options});
+  const navigate = useCallback(destination => {
+    onDetailChange(null);
+    setDestination(destination);
     setMenuOpen(false);
     setMessage("");
     setError("");
+  }, [onDetailChange]);
+
+  const selectScreen = (next, options) => {
+    if (next === screen) detailBack.current?.();
+    if (next === "dashboard") history.current = [];
+    else if (next !== screen) {
+      const previous = history.current.findIndex(entry => entry.screen === next);
+      if (previous >= 0) history.current.splice(previous);
+      else history.current.push({ screen, params });
+    }
+    navigate({ screen: next, params: options });
   };
+
+  const goBack = useCallback(() => {
+    if (menuOpen) { setMenuOpen(false); return true; }
+    if (detailBack.current) {
+      const closeDetail = detailBack.current;
+      onDetailChange(null);
+      closeDetail();
+      return true;
+    }
+    if (screen === "dashboard") return false;
+    navigate(history.current.pop() || { screen: "dashboard" });
+    return true;
+  }, [menuOpen, screen, navigate, onDetailChange]);
+
   useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (menuOpen) { setMenuOpen(false); return true; }
-      if (detailBack.current) {
-        detailBack.current();
-        detailBack.current = null;
-        return true;
-      }
-      if (screen !== "dashboard") { selectScreen("dashboard"); return true; }
-      return false;
-    });
+    const subscription = BackHandler.addEventListener("hardwareBackPress", goBack);
     return () => subscription.remove();
-  }, [menuOpen, screen]);
+  }, [goBack]);
 
   const toggleProduct = async (id, enabled) => {
     try {
@@ -303,6 +323,13 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
       </View>}
       <View style={[styles.viewport, seller && screen === "reports" && styles.reportBackground]}>
         <ScrollView ref={scroll} key={screen} contentContainerStyle={[styles.body, showCalculator && styles.bodyWithCalculator]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={load} />}>
+          {screen !== "dashboard" && !hasLocalBack && !["transactions", "payouts"].includes(screen) && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack}
+              style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.7 }]}>
+              <Ionicons name="arrow-back" size={21} color={theme.primary} />
+              <Text style={{ color: theme.primary, fontWeight: "800" }}>Back</Text>
+            </Pressable>
+          )}
           <Notice message={message} />
           <Notice message={error} error />
           {content}
@@ -322,7 +349,7 @@ export default function PartnerWorkspace({ role, token, user, onLogout, onUserCh
             ? menuOpen || !primaryNavigation.some(([tab]) => tab === screen)
             : screen === id && !menuOpen;
           const title = role === "reseller" && id === "payouts" ? "Wallet" : label;
-          const tint = selected ? "#4c1022" : "#fff4e5";
+          const tint = selected ? colors.bottomBar : "#fff4e5";
           return (
             <Pressable
               key={id}
@@ -367,21 +394,22 @@ const styles = StyleSheet.create({
   resellerHeaderActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 6, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
   resellerIconAction: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   resellerTextAction: { flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 44, paddingHorizontal: 10, gap: 5, borderRadius: 9 },
-  resellerMarginAction: { backgroundColor: "#6929c4" },
+  resellerMarginAction: { backgroundColor: resellerColors.button },
   resellerMarginLabel: { color: colors.surface, fontWeight: "800", fontSize: 12 },
   resellerLogoutAction: { backgroundColor: colors.dangerSoft },
   resellerLogoutLabel: { color: colors.danger, fontWeight: "800", fontSize: 12 },
   viewport: { flex: 1, minHeight: 0 },
+  backButton: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, borderRadius: 22, backgroundColor: "#fff", borderWidth: 1, borderColor: "#ded5f3" },
   reportBackground: { backgroundColor: "#f5efff", ...sellerGradient("#f5efff, #edf6ff") },
   bodyWithCalculator: { paddingBottom: 84 },
   calculatorLauncher: { position: "absolute", right: 16, bottom: 12, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, maxWidth: "90%", borderRadius: 26, backgroundColor: "#087443", elevation: 6, boxShadow: "0 4px 14px #08744355" },
   calculatorLabel: { color: colors.surface, fontSize: 14, fontWeight: "800", flexShrink: 1 },
   calculatorPressed: { opacity: 0.82 },
   body: {width: "100%", maxWidth: 1100, alignSelf: "center", padding: 16, paddingBottom: 24, gap: 13},
-  bottomNav: {flexDirection: "row", alignSelf: "center", width: "94%", maxWidth: 480, marginTop: 4, marginBottom: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 28, backgroundColor: "#4c1022", elevation: 6, boxShadow: "0 4px 14px #4c102240"},
+  bottomNav: {flexDirection: "row", alignSelf: "center", width: "94%", maxWidth: 480, marginTop: 4, marginBottom: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 28, backgroundColor: colors.bottomBar, elevation: 6, boxShadow: `0 4px 14px ${colors.bottomBar}40`},
   navItem: {flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center"},
   navIcon: {minWidth: 42, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center"},
   navIconSelected: {backgroundColor: "#efca70"},
-  navBadge: {position: "absolute", top: -4, right: -5, minWidth: 16, textAlign: "center", paddingHorizontal: 3, paddingVertical: 2, backgroundColor: "#fff4e5", color: "#4c1022", borderRadius: 10, fontSize: 9, fontWeight: "700"},
+  navBadge: {position: "absolute", top: -4, right: -5, minWidth: 16, textAlign: "center", paddingHorizontal: 3, paddingVertical: 2, backgroundColor: "#fff4e5", color: colors.bottomBar, borderRadius: 10, fontSize: 9, fontWeight: "700"},
   footer: { color: colors.muted, fontSize: 11, textAlign: "center", marginTop: 14 },
 });

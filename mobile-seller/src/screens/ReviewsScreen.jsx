@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, productThumbnail } from "@/lib/api";
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { DataRow, EmptyState, MetricCard, Notice } from "@/components/Ui";
@@ -18,21 +18,26 @@ const totalTone = {
   value: { color: "#155e55" },
 };
 
-export default function ReviewsScreen({ dashboard = {}, products = [], user }) {
+export default function ReviewsScreen({ dashboard = {}, products = [], user, onNavigate }) {
   const [reviews, setReviews] = useState([]);
   const [error, setError] = useState("");
   useEffect(() => { api.sellerReviews(user.id || user._id).then(r => setReviews(r.items || [])).catch(e => setError(e.message)); }, [user.id, user._id]);
+  const byId = new Map(products.map(product => [product._id, product]));
+  const productProps = (productId, image) => ({
+    image: productThumbnail(byId.get(productId)) || productThumbnail({ mainImage: image }),
+    onPress: productId ? () => onNavigate("engagement", { productId }) : undefined,
+  });
   const rated = products.filter(p => Number(p.numReviews || p.ratingCount || 0) > 0);
   return (
     <View style={styles.stack}>
       <Text style={styles.heading} accessibilityRole="header">Seller reviews</Text>
       <Notice message={error} error />
-      {reviews.map(r => <DataRow key={r._id} title={`${r.name} · ${r.productName || ""}`} subtitle={r.comment} right={`${r.rating} ★`} />)}
+      {reviews.map(r => <DataRow {...productProps(r.productId, r.productImage)} key={r._id} title={`${r.name} · ${r.productName || ""}`} subtitle={r.comment} right={`${r.rating} ★`} />)}
       <View style={styles.metrics}>
         <MetricCard label="Average rating" value={dashboard.averageRating || "—"} icon="star-outline" tone={averageTone} />
         <MetricCard label="Total ratings" value={dashboard.totalRatings || 0} icon="stats-chart-outline" tone={totalTone} />
       </View>
-      {rated.map(p => <DataRow key={p._id} title={p.name} subtitle={`${p.numReviews || p.ratingCount} reviews`} right={String(p.rating || p.averageRating || "—")} />)}
+      {rated.map(p => <DataRow {...productProps(p._id)} key={p._id} title={p.name} subtitle={`${p.numReviews || p.ratingCount} reviews`} right={String(p.rating || p.averageRating || "—")} />)}
       {!rated.length && !reviews.length && <EmptyState title="No product ratings yet" />}
     </View>
   );

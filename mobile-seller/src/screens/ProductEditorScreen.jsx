@@ -5,10 +5,25 @@ import { useEffect, useState } from "react";
 import { Image, Keyboard, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { Button, DataRow, Field, Notice, SelectChips } from "@/components/Ui";
-import { api, formatMoney } from "@/lib/api";
+import { api, formatMoney, productThumbnail, publicUrl } from "@/lib/api";
 import { colors, portalPanel } from "@/theme";
 import { calculateRequiredSellingPrice } from "@/lib/profitCalculator.mjs";
 import { productPayload } from "@/lib/business.mjs";
+
+const green = { color: "#087454", backgroundColor: "#dcf8eb" };
+const blue = { color: "#1d55b3", backgroundColor: "#e3efff" };
+const violet = { color: "#6735ba", backgroundColor: "#efe7ff" };
+const amber = { color: "#984809", backgroundColor: "#fff0d5" };
+const rose = { color: "#b02350", backgroundColor: "#ffe6ef" };
+const teal = { color: "#07697b", backgroundColor: "#d9f6fa" };
+const palette = [green, blue, violet, amber, teal, rose];
+
+function ProductChoices({ options, ...props }) {
+  const optionColors = Object.fromEntries(options.map(([key], index) => [
+    key, typeof key === "boolean" ? (key ? green : rose) : palette[index % palette.length],
+  ]));
+  return <SelectChips {...props} options={options} optionColors={optionColors} />;
+}
 
 const initial = { name: "", sku: "", price: "", offerPrice: "", stock: "0", lowStockThreshold: "5", shortDescription: "", detailedDescription: "", category: "", taxCategory: "", mainImage: "", media: [], videoUrl: "", manufacturerBrand: "", countryOfOrigin: "India", warranty: "", hsnCode: "", actualWeight: "0.5", weightUnit: "kg", length: "10", breadth: "10", height: "10", dimensionUnit: "cm", shippingMode: "free_included", shippingCharge: "0", shippingCost: "0", codCharge: "0", codChargePaidBy: "seller", prepaidAvailable: true, codAvailable: false, rtoApplicable: true, isReturnable: true, returnDays: 7, priceIncludesTax: true, isStockManageable: true, backOrderAllowed: false, displayType: "Product", variants: [], variationOptions: [], tags: [], relatedProducts: [], seo: {} };
 const validDate = value => {
@@ -173,7 +188,7 @@ export default function ProductEditorScreen({ product, products = [], options, u
     />
   ));
   const toggles = keys => flags.filter(([key]) => keys.includes(key)).map(([key, label]) => (
-    <SelectChips key={key} label={label} value={form[key]} options={[[true, "Yes"], [false, "No"]]} onChange={value => update(key, value)} />
+    <ProductChoices key={key} label={label} value={form[key]} options={[[true, "Yes"], [false, "No"]]} onChange={value => update(key, value)} />
   ));
   const relatedIds = (form.relatedProducts || []).map(item => item?._id || item);
   const query = relatedSearch.trim().toLowerCase();
@@ -188,7 +203,9 @@ export default function ProductEditorScreen({ product, products = [], options, u
         <Text accessibilityRole="header" style={styles.title}>{product ? "Edit Product" : "Add Product"}</Text>
         <Text style={styles.muted}>New listings and edits are submitted for approval.</Text>
       </View>
-      <SelectChips label="Product sections" tabs options={tabs.map(title => [title, title])} value={tab} onChange={selectTab} />
+      {product && tab !== "Product Images" && <DataRow title={form.name || product.name} subtitle={form.sku}
+        image={productThumbnail(form)} status={product.approvalStatus?.replaceAll("_", " ")} />}
+      <ProductChoices label="Product sections" tabs options={tabs.map(title => [title, title])} value={tab} onChange={selectTab} />
       <Text accessibilityRole="header" style={styles.subheading}>{tab}</Text>
       {tab === "Basic Details" && <View style={styles.sectionBody}>
         {gstEnabled && options.gstDetails && (
@@ -209,46 +226,46 @@ export default function ProductEditorScreen({ product, products = [], options, u
         <Field label="Search categories" accessibilityLabel="Search categories" placeholder="Search by category name"
           icon="search-outline" value={categorySearch} onChangeText={setCategorySearch} autoCorrect={false} />
         {categoryQuery ? (
-          categoryMatches.length ? <SelectChips label="Matching categories" wrap value={String(form.category)} options={categoryMatches}
+          categoryMatches.length ? <ProductChoices label="Matching categories" wrap value={String(form.category)} options={categoryMatches}
             onChange={value => {
               update("category", value);
               setCategorySearch("");
               Keyboard.dismiss();
             }} /> : <Text style={styles.muted} accessibilityLiveRegion="polite">No matching categories.</Text>
         ) : <>
-          <SelectChips label="Category" value={parentId} options={categories.filter(category => !categoryParent(category)).map(category => [String(category._id), category.name])} onChange={value => update("category", value)} />
-          {!!subcategories.length && <SelectChips label="Subcategory" value={String(form.category)} options={[[parentId, "No subcategory"], ...subcategories.map(category => [String(category._id), category.name])]} onChange={value => update("category", value)} />}
+          <ProductChoices label="Category" value={parentId} options={categories.filter(category => !categoryParent(category)).map(category => [String(category._id), category.name])} onChange={value => update("category", value)} />
+          {!!subcategories.length && <ProductChoices label="Subcategory" value={String(form.category)} options={[[parentId, "No subcategory"], ...subcategories.map(category => [String(category._id), category.name])]} onChange={value => update("category", value)} />}
         </>}
         {fields([["hsnCode", "HSN code"], ["manufacturerBrand", "Manufacturer / Brand"]])}
         {gstEnabled && <>
-          <SelectChips label="GST slab" value={form.taxCategory} options={taxCategories.map(tax => [tax._id, `${tax.name} (${tax.rate}%)`])} onChange={value => update("taxCategory", value)} />
-          <SelectChips label="Does the entered price include GST?" value={form.priceIncludesTax} options={[[true, "Yes, GST is included"], [false, "No, add GST to the price"]]} onChange={value => update("priceIncludesTax", value)} />
-          <DataRow title="Customer price including GST" right={formatMoney(customerPrice)} />
-          <DataRow title="Product value excluding GST" right={formatMoney(beforeGst)} />
-          <DataRow title="GST collected" right={formatMoney(Math.max(0, customerPrice - beforeGst))} />
+          <ProductChoices label="GST slab" value={form.taxCategory} options={taxCategories.map(tax => [tax._id, `${tax.name} (${tax.rate}%)`])} onChange={value => update("taxCategory", value)} />
+          <ProductChoices label="Does the entered price include GST?" value={form.priceIncludesTax} options={[[true, "Yes, GST is included"], [false, "No, add GST to the price"]]} onChange={value => update("priceIncludesTax", value)} />
+          <DataRow icon="cart-outline" tone={green} rightStyle={{ color: green.color }} title="Customer price including GST" right={formatMoney(customerPrice)} />
+          <DataRow icon="pricetag-outline" tone={blue} rightStyle={{ color: blue.color }} title="Product value excluding GST" right={formatMoney(beforeGst)} />
+          <DataRow icon="receipt-outline" tone={amber} rightStyle={{ color: amber.color }} title="GST collected" right={formatMoney(Math.max(0, customerPrice - beforeGst))} />
         </>}
         <Text style={styles.subheading}>Payment Options</Text>
         {toggles(["prepaidAvailable", "codAvailable"])}
         {form.codAvailable && <>
-          <SelectChips label="COD fee paid by" value={form.codChargePaidBy} options={[["seller", "Seller"], ["customer", "Customer"]]} onChange={value => update("codChargePaidBy", value)} />
+          <ProductChoices label="COD fee paid by" value={form.codChargePaidBy} options={[["seller", "Seller"], ["customer", "Customer"]]} onChange={value => update("codChargePaidBy", value)} />
           {form.codChargePaidBy === "customer" && fields([["codCharge", "Customer COD charge per unit (₹)"]], true)}
         </>}
-        <SelectChips label="Customer Shipping" value={["free_realtime", "estimated_seller"].includes(form.shippingMode) ? "free_included" : form.shippingMode} options={[["free_included", "Free Shipping"], ["fixed_customer", "Fixed Shipping by Customer"], ...(shippingMode === "self" ? [] : [["realtime_customer", "Real-time Shipping charged to Customer"]])]} onChange={value => update("shippingMode", value)} />
+        <ProductChoices label="Customer Shipping" value={["free_realtime", "estimated_seller"].includes(form.shippingMode) ? "free_included" : form.shippingMode} options={[["free_included", "Free Shipping"], ["fixed_customer", "Fixed Shipping by Customer"], ...(shippingMode === "self" ? [] : [["realtime_customer", "Real-time Shipping charged to Customer"]])]} onChange={value => update("shippingMode", value)} />
         {form.shippingMode === "fixed_customer" && fields([["shippingCharge", "Fixed shipping charge (₹)"]], true)}
         {shippingMode !== "self" && fields([["shippingCost", "Estimated shipping cost (₹)"]], true)}
-        <SelectChips label="Display type" value={form.displayType} options={[["Product", "Product"], ["Reel", "Reel"]]} onChange={v => update("displayType", v)} />
-        {product && <SelectChips label="Status" value={form.status || "draft"} options={[["draft", "Draft"], ["active", "Active"], ["archived", "Archived"]]} onChange={v => update("status", v)} />}
+        <ProductChoices label="Display type" value={form.displayType} options={[["Product", "Product"], ["Reel", "Reel"]]} onChange={v => update("displayType", v)} />
+        {product && <ProductChoices label="Status" value={form.status || "draft"} options={[["draft", "Draft"], ["active", "Active"], ["archived", "Archived"]]} onChange={v => update("status", v)} />}
         {fields([["shortDescription", "Short description"], ["detailedDescription", "Detailed description"]])}
         <Field label="Tags (comma separated)" value={(form.tags || []).join(",")} onChangeText={v => update("tags", v.split(","))} />
       </View>}
       {tab === "Product Data" && <View style={styles.sectionBody}>
         {fields([["actualWeight", "Actual weight"]], true)}
-        <SelectChips label="Weight unit" value={form.weightUnit} options={[["kg", "kg"], ["g", "g"]]} onChange={v => update("weightUnit", v)} />
-        <SelectChips label="Dimension unit" value={form.dimensionUnit} options={[["cm", "Centimetres (cm)"], ["in", "Inches (in)"]]} onChange={v => update("dimensionUnit", v)} />
+        <ProductChoices label="Weight unit" value={form.weightUnit} options={[["kg", "kg"], ["g", "g"]]} onChange={v => update("weightUnit", v)} />
+        <ProductChoices label="Dimension unit" value={form.dimensionUnit} options={[["cm", "Centimetres (cm)"], ["in", "Inches (in)"]]} onChange={v => update("dimensionUnit", v)} />
         {fields([["length", "Length"], ["breadth", "Width"], ["height", "Height"]], true)}
-        {Number.isFinite(volumetricWeight) && <DataRow title="Volumetric weight" right={`${volumetricWeight.toFixed(3)} kg`} />}
+        {Number.isFinite(volumetricWeight) && <DataRow icon="scale-outline" tone={teal} rightStyle={{ color: teal.color }} title="Volumetric weight" right={`${volumetricWeight.toFixed(3)} kg`} />}
         {fields([["warranty", "Warranty"], ["countryOfOrigin", "Country of origin"]])}
-        <SelectChips
+        <ProductChoices
           label="Return policy"
           wrap
           value={form.isReturnable === false ? 0 : Number(form.returnDays) === 10 ? 10 : 7}
@@ -274,7 +291,7 @@ export default function ProductEditorScreen({ product, products = [], options, u
           }));
           return (
             <View key={key} style={styles.group}>
-              <SelectChips label={label} value={Boolean(deal.enabled)} options={[[true, "Enabled"], [false, "Disabled"]]} onChange={enabled => updateDeal({enabled})} />
+              <ProductChoices label={label} value={Boolean(deal.enabled)} options={[[true, "Enabled"], [false, "Disabled"]]} onChange={enabled => updateDeal({enabled})} />
               {deal.enabled && (
                 <>
                   <Field label="Date from (YYYY-MM-DD)" value={deal.from || ""} onChangeText={from => updateDeal({from})} />
@@ -287,36 +304,36 @@ export default function ProductEditorScreen({ product, products = [], options, u
         <Text style={styles.subheading}>Related products</Text>
         <Field label="Search products" placeholder="Product name or SKU" value={relatedSearch} onChangeText={setRelatedSearch} />
         {query && matches.length === 0 && <Text style={styles.muted}>No matching products.</Text>}
-        {matches.map(item => <Button key={item._id} title={`Add ${item.name}`} icon="add-outline" outline onPress={() => update("relatedProducts", [...relatedIds, item._id])} />)}
+        {matches.map(item => <DataRow key={item._id} image={productThumbnail(item)} title={item.name} right="Add" icon="add-outline" onPress={() => update("relatedProducts", [...relatedIds, item._id])} />)}
         {relatedIds.map(id => {
           const item = products.find(entry => entry._id === id) || form.relatedProducts.find(entry => entry?._id === id);
-          return <Button key={id} title={`Remove ${item?.name || "related product"}`} icon="close-outline" outline onPress={() => update("relatedProducts", relatedIds.filter(value => value !== id))} />;
+          return <DataRow key={id} image={productThumbnail(item)} title={item?.name || "Related product"} right="Remove" icon="close-outline" onPress={() => update("relatedProducts", relatedIds.filter(value => value !== id))} />;
         })}
       </View>}
       {tab === "Product Images" && <View style={styles.sectionBody}>
         <Notice message={mediaError} error />
-        {!!form.mainImage && <Image source={{uri: form.mainImage}} style={styles.mainImage} resizeMode="contain" />}
+        {!!form.mainImage && <Image source={{uri: publicUrl(form.mainImage)}} style={styles.mainImage} resizeMode="contain" />}
         {!!form.mainImage && <Button title="Remove main image" outline onPress={() => setForm(current => ({ ...current, mainImage: "", imageVariants: {}, media: current.media.filter(entry => !entry.isMain && entry.url !== current.mainImage) }))} />}
-        <Button title="Upload main image" icon="image-outline" outline onPress={() => upload("mainImage")} loading={busy} />
-        <Button title="Add gallery image" icon="images-outline" outline loading={busy} onPress={() => upload("media")} />
+        <Button tone={blue} title="Upload main image" icon="image-outline" outline onPress={() => upload("mainImage")} loading={busy} />
+        <Button tone={violet} title="Add gallery image" icon="images-outline" outline loading={busy} onPress={() => upload("media")} />
         {(form.media || []).map((media, index) => media.isMain || media.url === form.mainImage ? null : (
           <View key={`${media.url}-${index}`} style={styles.galleryItem}>
-            {media.type === "image" && <Image source={{uri: media.url}} style={styles.thumbnail} />}
+            {media.type === "image" && <Image source={{uri: publicUrl(media.url)}} style={styles.thumbnail} />}
             <View style={styles.galleryAction}>
               <Button title={`Remove gallery item ${index + 1}`} outline onPress={() => update("media", form.media.filter((_, i) => i !== index))} />
             </View>
           </View>
         ))}
-        <Button title={form.videoUrl ? "Replace reel video" : "Upload reel video"} icon="videocam-outline" outline onPress={() => upload("videoUrl")} loading={busy} />
+        <Button tone={rose} title={form.videoUrl ? "Replace reel video" : "Upload reel video"} icon="videocam-outline" outline onPress={() => upload("videoUrl")} loading={busy} />
         {!!form.videoUrl && <Button title="Remove video" outline onPress={() => update("videoUrl", "")} />}
       </View>}
       {calculatorOpen && <ProductProfitCalculator costs={costs} updateCost={updateCost} profit={profit}
         platformRate={platformRate} gatewayRate={gatewayRate} gstRate={gstRate} gstEnabled={gstEnabled}
         onClose={() => setCalculatorOpen(false)} />}
       <Notice message={error} error />
-      {tab !== tabs.at(-1) && <Button title="Next section" outline icon="arrow-forward-outline" onPress={() => selectTab(tabs[tabs.indexOf(tab) + 1])} />}
-      <Button title="Submit for approval" icon="save-outline" onPress={save} loading={busy} />
-      <Button title="Cancel" onPress={onDone} outline />
+      {tab !== tabs.at(-1) && <Button tone={blue} title="Next section" outline icon="arrow-forward-outline" onPress={() => selectTab(tabs[tabs.indexOf(tab) + 1])} />}
+      <Button color={green.color} title="Submit for approval" icon="save-outline" onPress={save} loading={busy} />
+      <Button tone={rose} title="Cancel" onPress={onDone} outline />
     </View>
   );
 }

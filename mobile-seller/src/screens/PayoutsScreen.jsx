@@ -28,7 +28,7 @@ function SellerPayouts({ wallet, user, products = [], onNavigate }) {
       <Text style={styles.muted}>Order credits and platform fee deductions from your seller wallet.</Text>
       <Text style={styles.total}>Total {formatMoney(total)}</Text>
     </View>
-    <Button title="Back to wallet" outline onPress={() => onNavigate("wallet")} />
+    <Button title="Back to wallet" icon="arrow-back-outline" outline onPress={() => onNavigate("wallet")} />
     {settlements.map(payout => {
       const deductions = Number(payout.commissionAmount ?? payout.platformFee ?? 0) + Number(payout.gstOnCommission || 0) +
         Number(payout.paymentGatewayFee || 0) + Number(payout.paymentGatewayGst || 0) +

@@ -1,3 +1,4 @@
+import { publicUrl } from "@/lib/api";
 import { Image, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { Button, Field, SelectChips } from "@/components/Ui";
@@ -41,13 +42,13 @@ export default function ProductVariants({ variants = [], options = [], sku, pric
         if (option.type === "color") return <Field key={value} label={`${value} colour (hex)`} placeholder="#8338EC" value={style?.color || ""} onChangeText={color => setStyle(index, value, { color })} autoCapitalize="characters" />;
         if (option.type !== "image") return null;
         return <View key={value} style={{ gap: 6 }}>
-          {!!style?.image && <Image source={{ uri: style.image }} accessibilityLabel={value} style={{ width: 64, height: 64, borderRadius: 8 }} />}
+          {!!style?.image && <Image source={{ uri: publicUrl(style.image) }} accessibilityLabel={value} style={{ width: 64, height: 64, borderRadius: 8 }} />}
           <Button title={`Upload ${value} image`} outline loading={busy} onPress={() => uploadImage(url => setStyle(index, value, { image: url }))} />
         </View>;
       })}
       <Button title="Remove option" outline disabled={busy} onPress={() => onOptionsChange(options.filter((_, position) => position !== index))} />
     </View>)}
-    <Button title="Add option" outline onPress={() => onOptionsChange([...options, { name: "", type: "text", values: [], valueStyles: [] }])} />
+    <Button title="Add option" icon="add-circle-outline" tone={{ color: "#07697b", backgroundColor: "#d9f6fa" }} outline onPress={() => onOptionsChange([...options, { name: "", type: "text", values: [], valueStyles: [] }])} />
     {!!usableOptions.length && <>
       <Button title="Generate variation combinations" outline disabled={busy || combinationsCount > 200} onPress={generate} />
       {combinationsCount > 200 && <Text>Reduce the number of attribute values to generate up to 200 combinations.</Text>}
